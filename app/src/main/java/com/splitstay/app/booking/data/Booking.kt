@@ -6,7 +6,8 @@ import com.google.firebase.Timestamp
 enum class BookingStatus {
     PENDING,
     APPROVED,
-    REJECTED
+    REJECTED,
+    CANCELLED
 }
 
 data class Booking(

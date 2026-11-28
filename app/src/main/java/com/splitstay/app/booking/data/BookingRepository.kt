@@ -387,4 +387,77 @@ class BookingRepository(
             true
         }.await()
     }
+
+    suspend fun cancelBooking(bookingId: String) {
+        val studentUid = verifyStudent()
+
+        val bookingRef = firestore.collection("bookings")
+            .document(bookingId)
+
+        firestore.runTransaction { transaction ->
+
+            val booking = transaction.get(bookingRef)
+
+            if (!booking.exists()) {
+                throw IllegalStateException("Booking not found.")
+            }
+
+            if (booking.getString("studentId") != studentUid) {
+                throw IllegalStateException("You cannot cancel this booking.")
+            }
+
+            if (booking.getString("status") != BookingStatus.PENDING.name) {
+                throw IllegalStateException(
+                    "Only pending booking requests can be cancelled."
+                )
+            }
+
+            val propertyId = booking.getString("propertyId")
+                ?: throw IllegalStateException("Property information missing.")
+
+            val roomId = booking.getString("roomId")
+                ?: throw IllegalStateException("Room information missing.")
+
+            val bedId = booking.getString("bedId")
+                ?: throw IllegalStateException("Bed information missing.")
+
+            val bedRef = bedReference(propertyId, roomId, bedId)
+            val bed = transaction.get(bedRef)
+
+            if (!bed.exists()) {
+                throw IllegalStateException("Bed not found.")
+            }
+
+            if (bed.getString("status") != "LOCKED" ||
+                bed.getString("activeBookingId") != bookingId ||
+                bed.getString("lockedByStudentId") != studentUid
+            ) {
+                throw IllegalStateException(
+                    "This bed is no longer locked for your booking."
+                )
+            }
+
+            val now = Timestamp.now()
+
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "status" to BookingStatus.CANCELLED.name,
+                    "updatedAt" to now
+                )
+            )
+
+            transaction.update(
+                bedRef,
+                mapOf(
+                    "status" to "AVAILABLE",
+                    "activeBookingId" to FieldValue.delete(),
+                    "lockedByStudentId" to FieldValue.delete(),
+                    "updatedAt" to now
+                )
+            )
+
+            true
+        }.await()
+    }
 }

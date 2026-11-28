@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.booking.data.BookingRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +27,7 @@ class BookingViewModel(
     private val _uiState = MutableStateFlow(BookingUiState())
     val uiState: StateFlow<BookingUiState> = _uiState.asStateFlow()
 
-    private var observationJob: kotlinx.coroutines.Job? = null
+    private var observationJob: Job? = null
 
     fun requestBooking(
         propertyId: String,
@@ -142,6 +143,32 @@ class BookingViewModel(
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
                     error = e.message ?: "Unable to update booking."
+                )
+            }
+        }
+    }
+
+    fun cancelBooking(bookingId: String) {
+        if (_uiState.value.isSubmitting) return
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isSubmitting = true,
+                error = null,
+                message = null
+            )
+
+            try {
+                repository.cancelBooking(bookingId)
+
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    message = "Booking cancelled. Bed is available again."
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    error = e.message ?: "Unable to cancel booking."
                 )
             }
         }
