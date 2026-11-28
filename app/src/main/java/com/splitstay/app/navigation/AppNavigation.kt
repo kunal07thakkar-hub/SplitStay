@@ -33,6 +33,9 @@ import com.splitstay.app.auth.presentation.AuthViewModel
 import com.splitstay.app.auth.presentation.AuthViewModelFactory
 import com.splitstay.app.auth.presentation.EmailVerificationScreen
 import com.splitstay.app.auth.presentation.OwnerKycScreen
+import com.splitstay.app.booking.data.BookingRepository
+import com.splitstay.app.booking.presentation.BookingViewModel
+import com.splitstay.app.booking.presentation.BookingViewModelFactory
 import com.splitstay.app.kyc.data.LocalKycRepository
 import com.splitstay.app.kyc.presentation.KycViewModel
 import com.splitstay.app.kyc.presentation.KycViewModelFactory
@@ -80,6 +83,16 @@ fun AppNavigation(
 
     val roomBedViewModel: RoomBedViewModel = viewModel(
         factory = RoomBedViewModelFactory(roomBedRepository)
+    )
+
+    // One shared booking repository and ViewModel for both roles.
+    val bookingRepository = BookingRepository(
+        firestore = firestore,
+        auth = firebaseAuth
+    )
+
+    val bookingViewModel: BookingViewModel = viewModel(
+        factory = BookingViewModelFactory(bookingRepository)
     )
 
     NavHost(
@@ -239,14 +252,17 @@ fun AppNavigation(
         studentNavGraph(
             navController = navController,
             authViewModel = authViewModel,
-            propertyViewModel = propertyViewModel
+            propertyViewModel = propertyViewModel,
+            roomBedViewModel = roomBedViewModel,
+            bookingViewModel = bookingViewModel
         )
 
         ownerNavGraph(
             navController = navController,
             authViewModel = authViewModel,
             propertyViewModel = propertyViewModel,
-            roomBedViewModel = roomBedViewModel
+            roomBedViewModel = roomBedViewModel,
+            bookingViewModel = bookingViewModel
         )
     }
 }

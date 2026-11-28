@@ -43,6 +43,9 @@ data object OwnerAddProperty
 data object OwnerRoomBedManagement
 
 @Serializable
+data object OwnerBookingRequests
+
+@Serializable
 data object OwnerKycRequired
 
 @Serializable
@@ -54,8 +57,18 @@ data object AdminDashboard
 @Serializable
 data object StudentExplore
 
-
 @Serializable
 data class StudentPropertyDetails(
     val propertyId: String
+)
+
+@Serializable
+data class StudentRooms(
+    val propertyId: String
+)
+
+@Serializable
+data class StudentBeds(
+    val propertyId: String,
+    val roomId: String
 )

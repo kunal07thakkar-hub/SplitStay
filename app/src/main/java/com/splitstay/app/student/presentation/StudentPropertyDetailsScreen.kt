@@ -38,6 +38,7 @@ fun StudentPropertyDetailsScreen(
     isLoading: Boolean,
     errorMessage: String?,
     onBack: () -> Unit,
+    onViewRooms: () -> Unit,
     onRetry: () -> Unit
 )  {
     Scaffold(
@@ -147,12 +148,21 @@ fun StudentPropertyDetailsScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
+
                             Spacer(modifier = Modifier.height(8.dp))
+
                             Text(
-                                text = "Room and bed information will appear here in a future update.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium
+                                text = "Explore rooms and check live bed availability."
                             )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Button(
+                                onClick = onViewRooms,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("View available rooms")
+                            }
                         }
                     }
                 }

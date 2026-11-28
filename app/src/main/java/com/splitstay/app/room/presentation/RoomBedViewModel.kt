@@ -19,6 +19,7 @@ class RoomBedViewModel(
     private val repository: RoomBedRepository
 ) : ViewModel() {
 
+    // Existing owner state
     private val _rooms = MutableStateFlow<List<Room>>(emptyList())
     val rooms: StateFlow<List<Room>> = _rooms.asStateFlow()
 
@@ -37,9 +38,26 @@ class RoomBedViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    // Separate student state
+    private val _studentRooms = MutableStateFlow<List<Room>>(emptyList())
+    val studentRooms: StateFlow<List<Room>> = _studentRooms.asStateFlow()
+
+    private val _studentBeds = MutableStateFlow<List<Bed>>(emptyList())
+    val studentBeds: StateFlow<List<Bed>> = _studentBeds.asStateFlow()
+
+    private val _isStudentLoading = MutableStateFlow(false)
+    val isStudentLoading: StateFlow<Boolean> =
+        _isStudentLoading.asStateFlow()
+
+    private val _studentError = MutableStateFlow<String?>(null)
+    val studentError: StateFlow<String?> = _studentError.asStateFlow()
+
     private var roomsJob: Job? = null
     private var bedsJob: Job? = null
+    private var studentRoomsJob: Job? = null
+    private var studentBedsJob: Job? = null
 
+    // Owner observation
     fun observeRooms(propertyId: String) {
         roomsJob?.cancel()
         bedsJob?.cancel()
@@ -79,6 +97,63 @@ class RoomBedViewModel(
         }
     }
 
+    // Student observation
+    fun observeStudentRooms(propertyId: String) {
+        studentRoomsJob?.cancel()
+        studentBedsJob?.cancel()
+
+        _studentRooms.value = emptyList()
+        _studentBeds.value = emptyList()
+        _studentError.value = null
+        _isStudentLoading.value = true
+
+        studentRoomsJob = viewModelScope.launch {
+            try {
+                repository.observeStudentRooms(propertyId).collect {
+                    _studentRooms.value = it
+                    _isStudentLoading.value = false
+                }
+            } catch (e: Exception) {
+                _studentError.value =
+                    e.message ?: "Unable to load available rooms."
+                _isStudentLoading.value = false
+            }
+        }
+    }
+
+    fun observeStudentBeds(propertyId: String, roomId: String) {
+        studentBedsJob?.cancel()
+        _studentBeds.value = emptyList()
+        _studentError.value = null
+        _isStudentLoading.value = true
+
+        studentBedsJob = viewModelScope.launch {
+            try {
+                repository.observeStudentBeds(propertyId, roomId).collect {
+                    _studentBeds.value = it
+                    _isStudentLoading.value = false
+                }
+            } catch (e: Exception) {
+                _studentError.value =
+                    e.message ?: "Unable to load bed availability."
+                _isStudentLoading.value = false
+            }
+        }
+    }
+
+    fun retryStudentRooms(propertyId: String) {
+        studentRoomsJob?.cancel()
+        studentRoomsJob = null
+        observeStudentRooms(propertyId)
+    }
+
+    fun retryStudentBeds(propertyId: String, roomId: String) {
+        studentBedsJob?.cancel()
+        studentBedsJob = null
+        observeStudentBeds(propertyId, roomId)
+    }
+
+    // Existing owner actions
     fun addRoom(propertyId: String, draft: RoomDraft) {
         performSave {
             repository.addRoom(propertyId, draft)
@@ -153,6 +228,8 @@ class RoomBedViewModel(
     override fun onCleared() {
         roomsJob?.cancel()
         bedsJob?.cancel()
+        studentRoomsJob?.cancel()
+        studentBedsJob?.cancel()
         super.onCleared()
     }
 }

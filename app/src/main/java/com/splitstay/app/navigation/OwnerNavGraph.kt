@@ -9,6 +9,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
 import com.splitstay.app.auth.presentation.AuthViewModel
+import com.splitstay.app.booking.presentation.BookingViewModel
+import com.splitstay.app.booking.presentation.OwnerBookingRequestsScreen
 import com.splitstay.app.owner.presentation.OwnerAddPropertyScreen
 import com.splitstay.app.owner.presentation.OwnerDashboardScreen
 import com.splitstay.app.owner.presentation.OwnerMyPropertiesScreen
@@ -20,10 +22,12 @@ fun NavGraphBuilder.ownerNavGraph(
     navController: NavHostController,
     authViewModel: AuthViewModel,
     propertyViewModel: PropertyViewModel,
-    roomBedViewModel: RoomBedViewModel
+    roomBedViewModel: RoomBedViewModel,
+    bookingViewModel: BookingViewModel
 ) {
-    navigation<OwnerGraph>(startDestination = OwnerHome) {
-
+    navigation<OwnerGraph>(
+        startDestination = OwnerHome
+    ) {
         composable<OwnerHome> {
             val profile by authViewModel.ownerProfile.collectAsState()
             val isProfileLoading by authViewModel.isOwnerProfileLoading.collectAsState()
@@ -41,11 +45,15 @@ fun NavGraphBuilder.ownerNavGraph(
                 propertyCount = properties.size,
                 isLoading = isProfileLoading,
                 errorMessage = profileError,
-                onRetry = { authViewModel.loadOwnerProfile() },
+                onRetry = {
+                    authViewModel.loadOwnerProfile()
+                },
                 onPropertiesClick = {
                     navController.navigate(OwnerProperties)
                 },
-                onBookingsClick = {},
+                onBookingsClick = {
+                    navController.navigate(OwnerBookingRequests)
+                },
                 onBedsClick = {
                     navController.navigate(OwnerRoomBedManagement)
                 },
@@ -67,7 +75,9 @@ fun NavGraphBuilder.ownerNavGraph(
                 properties = properties,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
-                onRetry = { propertyViewModel.retryLoading() },
+                onRetry = {
+                    propertyViewModel.retryLoading()
+                },
                 onAddProperty = {
                     navController.navigate(OwnerAddProperty)
                 }
@@ -112,6 +122,15 @@ fun NavGraphBuilder.ownerNavGraph(
                 propertiesLoading = propertiesLoading,
                 propertiesError = propertiesError,
                 roomBedViewModel = roomBedViewModel,
+                onBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable<OwnerBookingRequests> {
+            OwnerBookingRequestsScreen(
+                viewModel = bookingViewModel,
                 onBack = {
                     navController.popBackStack()
                 }

@@ -5,7 +5,6 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -26,7 +25,7 @@ class RoomBedRepository(
 
         user.reload().await()
 
-        if (user.isEmailVerified.not()) {
+        if (!user.isEmailVerified) {
             throw IllegalStateException("Please verify your email.")
         }
 
@@ -52,6 +51,44 @@ class RoomBedRepository(
         }
 
         return uid
+    }
+
+    private suspend fun verifyStudent(propertyId: String): String {
+        val user = auth.currentUser
+            ?: throw IllegalStateException("Please sign in again.")
+
+        user.reload().await()
+        user.getIdToken(true).await()
+
+        if (!user.isEmailVerified) {
+            throw IllegalStateException("Please verify your email.")
+        }
+
+        val uid = user.uid
+        val profile = firestore.collection("users")
+            .document(uid)
+            .get()
+            .await()
+
+        if (profile.getString("role") != "STUDENT" ||
+            profile.getString("accountStatus") != "ACTIVE"
+        ) {
+            throw IllegalStateException(
+                "An active student account is required to view availability."
+            )
+        }
+
+        val property = firestore.collection("properties")
+            .document(propertyId)
+            .get()
+            .await()
+
+        val ownerUid = property.getString("ownerUid")
+            ?: throw IllegalStateException("Property not found.")
+
+
+
+        return ownerUid
     }
 
     private fun safeDocumentId(number: String): String {
@@ -83,17 +120,19 @@ class RoomBedRepository(
                         return@addSnapshotListener
                     }
 
-                    val rooms = snapshot?.documents.orEmpty().map { doc ->
-                        Room(
-                            id = doc.id,
-                            ownerUid = doc.getString("ownerUid").orEmpty(),
-                            roomNumber = doc.getString("roomNumber").orEmpty(),
-                            floor = doc.getString("floor").orEmpty(),
-                            roomType = doc.getString("roomType").orEmpty(),
-                            capacity = (doc.getLong("capacity") ?: 1L).toInt(),
-                            description = doc.getString("description").orEmpty()
-                        )
-                    }.sortedBy { it.roomNumber }
+                    val rooms = snapshot?.documents.orEmpty()
+                        .map { doc ->
+                            Room(
+                                id = doc.id,
+                                ownerUid = doc.getString("ownerUid").orEmpty(),
+                                roomNumber = doc.getString("roomNumber").orEmpty(),
+                                floor = doc.getString("floor").orEmpty(),
+                                roomType = doc.getString("roomType").orEmpty(),
+                                capacity = (doc.getLong("capacity") ?: 1L).toInt(),
+                                description = doc.getString("description").orEmpty()
+                            )
+                        }
+                        .sortedBy { it.roomNumber }
 
                     trySend(rooms)
                 }
@@ -101,7 +140,9 @@ class RoomBedRepository(
             close(e)
         }
 
-        awaitClose { registration?.remove() }
+        awaitClose {
+            registration?.remove()
+        }
     }
 
     fun observeBeds(
@@ -120,16 +161,18 @@ class RoomBedRepository(
                         return@addSnapshotListener
                     }
 
-                    val beds = snapshot?.documents.orEmpty().map { doc ->
-                        Bed(
-                            id = doc.id,
-                            ownerUid = doc.getString("ownerUid").orEmpty(),
-                            bedNumber = doc.getString("bedNumber").orEmpty(),
-                            status = doc.getString("status")
-                                ?: BedStatus.AVAILABLE.name,
-                            monthlyRent = doc.getDouble("monthlyRent") ?: 0.0
-                        )
-                    }.sortedBy { it.bedNumber }
+                    val beds = snapshot?.documents.orEmpty()
+                        .map { doc ->
+                            Bed(
+                                id = doc.id,
+                                ownerUid = doc.getString("ownerUid").orEmpty(),
+                                bedNumber = doc.getString("bedNumber").orEmpty(),
+                                status = doc.getString("status")
+                                    ?: BedStatus.AVAILABLE.name,
+                                monthlyRent = doc.getDouble("monthlyRent") ?: 0.0
+                            )
+                        }
+                        .sortedBy { it.bedNumber }
 
                     trySend(beds)
                 }
@@ -137,7 +180,91 @@ class RoomBedRepository(
             close(e)
         }
 
-        awaitClose { registration?.remove() }
+        awaitClose {
+            registration?.remove()
+        }
+    }
+
+    // Student-only read methods. These never write to Firestore.
+
+    fun observeStudentRooms(propertyId: String): Flow<List<Room>> = callbackFlow {
+        var registration: ListenerRegistration? = null
+
+        try {
+            val ownerUid = verifyStudent(propertyId)
+
+            registration = roomsCollection(propertyId)
+                .whereEqualTo("ownerUid", ownerUid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+
+                    val rooms = snapshot?.documents.orEmpty()
+                        .map { doc ->
+                            Room(
+                                id = doc.id,
+                                ownerUid = doc.getString("ownerUid").orEmpty(),
+                                roomNumber = doc.getString("roomNumber").orEmpty(),
+                                floor = doc.getString("floor").orEmpty(),
+                                roomType = doc.getString("roomType").orEmpty(),
+                                capacity = (doc.getLong("capacity") ?: 1L).toInt(),
+                                description = doc.getString("description").orEmpty()
+                            )
+                        }
+                        .sortedBy { it.roomNumber }
+
+                    trySend(rooms)
+                }
+        } catch (e: Exception) {
+            close(e)
+        }
+
+        awaitClose {
+            registration?.remove()
+        }
+    }
+
+    fun observeStudentBeds(
+        propertyId: String,
+        roomId: String
+    ): Flow<List<Bed>> = callbackFlow {
+        var registration: ListenerRegistration? = null
+
+        try {
+            val ownerUid = verifyStudent(propertyId)
+
+            registration = bedsCollection(propertyId, roomId)
+                .whereEqualTo("ownerUid", ownerUid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+
+                    val beds = snapshot?.documents.orEmpty()
+                        .map { doc ->
+                            Bed(
+                                id = doc.id,
+                                ownerUid = doc.getString("ownerUid").orEmpty(),
+                                bedNumber = doc.getString("bedNumber").orEmpty(),
+                                status = doc.getString("status")
+                                    ?: BedStatus.AVAILABLE.name,
+                                monthlyRent = doc.getDouble("monthlyRent") ?: 0.0
+                            )
+                        }
+                        .sortedBy { it.bedNumber }
+
+                    trySend(beds)
+                }
+        } catch (e: Exception) {
+            close(e)
+        }
+
+        awaitClose {
+            registration?.remove()
+        }
     }
 
     suspend fun addRoom(
