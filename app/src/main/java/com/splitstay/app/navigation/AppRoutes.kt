@@ -31,6 +31,9 @@ data object EmailVerification
 data object StudentHome
 
 @Serializable
+data object StudentBookings
+
+@Serializable
 data object OwnerHome
 
 @Serializable

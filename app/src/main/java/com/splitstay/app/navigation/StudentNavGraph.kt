@@ -7,10 +7,11 @@ import androidx.compose.runtime.getValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
-import androidx.navigation.toRoute
 import androidx.navigation.navigation
+import androidx.navigation.toRoute
 import com.splitstay.app.auth.presentation.AuthViewModel
 import com.splitstay.app.booking.presentation.BookingViewModel
+import com.splitstay.app.booking.presentation.StudentBookingsScreen
 import com.splitstay.app.property.presentation.PropertyViewModel
 import com.splitstay.app.room.presentation.RoomBedViewModel
 import com.splitstay.app.student.presentation.StudentDashboardScreen
@@ -48,6 +49,19 @@ fun NavGraphBuilder.studentNavGraph(
                 },
                 onSearchClick = {
                     navController.navigate(StudentExplore)
+                },
+                onBookingsClick = {
+                    navController.navigate(StudentBookings)
+                },
+                onProfileClick = {}
+            )
+        }
+
+        composable<StudentBookings> {
+            StudentBookingsScreen(
+                viewModel = bookingViewModel,
+                onBack = {
+                    navController.popBackStack()
                 }
             )
         }
