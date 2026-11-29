@@ -46,6 +46,9 @@ import com.splitstay.app.property.presentation.PropertyViewModelFactory
 import com.splitstay.app.room.data.RoomBedRepository
 import com.splitstay.app.room.presentation.RoomBedViewModel
 import com.splitstay.app.room.presentation.RoomBedViewModelFactory
+import com.splitstay.app.reservation.data.ReservationRepository
+import com.splitstay.app.reservation.presentation.ReservationViewModel
+import com.splitstay.app.reservation.presentation.ReservationViewModelFactory
 
 @Composable
 fun AppNavigation(
@@ -89,6 +92,14 @@ fun AppNavigation(
     val bookingRepository = BookingRepository(
         firestore = firestore,
         auth = firebaseAuth
+    )
+    val reservationRepository = ReservationRepository(
+        firestore = firestore,
+        auth = firebaseAuth
+    )
+
+    val reservationViewModel: ReservationViewModel = viewModel(
+        factory = ReservationViewModelFactory(reservationRepository)
     )
 
     val bookingViewModel: BookingViewModel = viewModel(
@@ -254,7 +265,8 @@ fun AppNavigation(
             authViewModel = authViewModel,
             propertyViewModel = propertyViewModel,
             roomBedViewModel = roomBedViewModel,
-            bookingViewModel = bookingViewModel
+            bookingViewModel = bookingViewModel,
+            reservationViewModel = reservationViewModel
         )
 
         ownerNavGraph(
@@ -262,7 +274,8 @@ fun AppNavigation(
             authViewModel = authViewModel,
             propertyViewModel = propertyViewModel,
             roomBedViewModel = roomBedViewModel,
-            bookingViewModel = bookingViewModel
+            bookingViewModel = bookingViewModel,
+            reservationViewModel = reservationViewModel
         )
     }
 }

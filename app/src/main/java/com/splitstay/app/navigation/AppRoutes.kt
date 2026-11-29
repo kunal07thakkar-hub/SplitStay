@@ -34,6 +34,31 @@ data object StudentHome
 data object StudentBookings
 
 @Serializable
+data object StudentReservations
+
+@Serializable
+data object StudentExplore
+
+@Serializable
+data class StudentPropertyDetails(val propertyId: String)
+
+@Serializable
+data class StudentRooms(val propertyId: String)
+
+@Serializable
+data class StudentBeds(
+    val propertyId: String,
+    val roomId: String
+)
+
+@Serializable
+data class StudentReservationRequestRoute(
+    val propertyId: String,
+    val roomId: String,
+    val bedId: String
+)
+
+@Serializable
 data object OwnerHome
 
 @Serializable
@@ -49,6 +74,12 @@ data object OwnerRoomBedManagement
 data object OwnerBookingRequests
 
 @Serializable
+data object OwnerStaySettings
+
+@Serializable
+data object OwnerReservations
+
+@Serializable
 data object OwnerKycRequired
 
 @Serializable
@@ -56,22 +87,3 @@ data object OwnerPendingApproval
 
 @Serializable
 data object AdminDashboard
-
-@Serializable
-data object StudentExplore
-
-@Serializable
-data class StudentPropertyDetails(
-    val propertyId: String
-)
-
-@Serializable
-data class StudentRooms(
-    val propertyId: String
-)
-
-@Serializable
-data class StudentBeds(
-    val propertyId: String,
-    val roomId: String
-)

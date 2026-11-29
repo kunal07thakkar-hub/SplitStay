@@ -15,6 +15,9 @@ import com.splitstay.app.owner.presentation.OwnerAddPropertyScreen
 import com.splitstay.app.owner.presentation.OwnerDashboardScreen
 import com.splitstay.app.owner.presentation.OwnerMyPropertiesScreen
 import com.splitstay.app.property.presentation.PropertyViewModel
+import com.splitstay.app.reservation.presentation.OwnerReservationsScreen
+import com.splitstay.app.reservation.presentation.ReservationViewModel
+import com.splitstay.app.reservation.presentation.StaySettingsScreen
 import com.splitstay.app.room.presentation.OwnerRoomBedManagementScreen
 import com.splitstay.app.room.presentation.RoomBedViewModel
 
@@ -23,11 +26,11 @@ fun NavGraphBuilder.ownerNavGraph(
     authViewModel: AuthViewModel,
     propertyViewModel: PropertyViewModel,
     roomBedViewModel: RoomBedViewModel,
-    bookingViewModel: BookingViewModel
+    bookingViewModel: BookingViewModel,
+    reservationViewModel: ReservationViewModel
 ) {
-    navigation<OwnerGraph>(
-        startDestination = OwnerHome
-    ) {
+    navigation<OwnerGraph>(startDestination = OwnerHome) {
+
         composable<OwnerHome> {
             val profile by authViewModel.ownerProfile.collectAsState()
             val isProfileLoading by authViewModel.isOwnerProfileLoading.collectAsState()
@@ -45,20 +48,14 @@ fun NavGraphBuilder.ownerNavGraph(
                 propertyCount = properties.size,
                 isLoading = isProfileLoading,
                 errorMessage = profileError,
-                onRetry = {
-                    authViewModel.loadOwnerProfile()
-                },
-                onPropertiesClick = {
-                    navController.navigate(OwnerProperties)
-                },
-                onBookingsClick = {
-                    navController.navigate(OwnerBookingRequests)
-                },
-                onBedsClick = {
-                    navController.navigate(OwnerRoomBedManagement)
-                },
+                onRetry = { authViewModel.loadOwnerProfile() },
+                onPropertiesClick = { navController.navigate(OwnerProperties) },
+                onBookingsClick = { navController.navigate(OwnerBookingRequests) },
+                onBedsClick = { navController.navigate(OwnerRoomBedManagement) },
                 onEarningsClick = {},
-                onProfileClick = {}
+                onProfileClick = {},
+                onStaySettingsClick = { navController.navigate(OwnerStaySettings) },
+                onReservationsClick = { navController.navigate(OwnerReservations) }
             )
         }
 
@@ -75,12 +72,8 @@ fun NavGraphBuilder.ownerNavGraph(
                 properties = properties,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
-                onRetry = {
-                    propertyViewModel.retryLoading()
-                },
-                onAddProperty = {
-                    navController.navigate(OwnerAddProperty)
-                }
+                onRetry = { propertyViewModel.retryLoading() },
+                onAddProperty = { navController.navigate(OwnerAddProperty) }
             )
         }
 
@@ -99,12 +92,8 @@ fun NavGraphBuilder.ownerNavGraph(
             OwnerAddPropertyScreen(
                 isSaving = isSaving,
                 errorMessage = saveError,
-                onSaveProperty = { draft ->
-                    propertyViewModel.addProperty(draft)
-                },
-                onBack = {
-                    navController.popBackStack()
-                }
+                onSaveProperty = { draft -> propertyViewModel.addProperty(draft) },
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -122,18 +111,35 @@ fun NavGraphBuilder.ownerNavGraph(
                 propertiesLoading = propertiesLoading,
                 propertiesError = propertiesError,
                 roomBedViewModel = roomBedViewModel,
-                onBack = {
-                    navController.popBackStack()
-                }
+                onBack = { navController.popBackStack() }
             )
         }
 
         composable<OwnerBookingRequests> {
             OwnerBookingRequestsScreen(
                 viewModel = bookingViewModel,
-                onBack = {
-                    navController.popBackStack()
-                }
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<OwnerStaySettings> {
+            val properties by propertyViewModel.properties.collectAsState()
+
+            LaunchedEffect(Unit) {
+                propertyViewModel.observeProperties()
+            }
+
+            StaySettingsScreen(
+                properties = properties,
+                viewModel = reservationViewModel,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<OwnerReservations> {
+            OwnerReservationsScreen(
+                viewModel = reservationViewModel,
+                onBack = { navController.popBackStack() }
             )
         }
     }

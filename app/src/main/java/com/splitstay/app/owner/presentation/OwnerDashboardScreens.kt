@@ -44,7 +44,9 @@ fun OwnerDashboardScreen(
     onBookingsClick: () -> Unit = {},
     onBedsClick: () -> Unit = {},
     onEarningsClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {},
+    onStaySettingsClick: () -> Unit = {},
+    onReservationsClick: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -258,6 +260,20 @@ fun OwnerDashboardScreen(
                         "Room & Bed Management",
                         "Manage rooms and availability",
                         onBedsClick
+                    )
+
+                    OwnerActionItem(
+                        Icons.Default.Settings,
+                        "Stay Duration Settings",
+                        "Set minimum, maximum and offered stay periods",
+                        onStaySettingsClick
+                    )
+
+                    OwnerActionItem(
+                        Icons.Default.EventAvailable,
+                        "Future Reservations",
+                        "Review and confirm future stay requests",
+                        onReservationsClick
                     )
 
                     OwnerActionItem(
