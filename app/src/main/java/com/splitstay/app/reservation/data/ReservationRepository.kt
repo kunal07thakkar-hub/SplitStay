@@ -70,8 +70,7 @@ class ReservationRepository(
             "The property's stay settings are invalid. Please contact the owner."
         }
 
-        val offered = settings.offeredDurationsMonths
-            .distinct()
+        val offered = settings.offeredDurationsMonths.distinct()
 
         require(
             offered.isNotEmpty() &&
@@ -90,12 +89,93 @@ class ReservationRepository(
         }
     }
 
-    private fun parseDate(value: String, fieldName: String): LocalDate {
+    private fun parseDate(
+        value: String,
+        fieldName: String
+    ): LocalDate {
         return try {
             LocalDate.parse(value)
         } catch (_: DateTimeParseException) {
             throw IllegalArgumentException(
                 "$fieldName must be a valid date in YYYY-MM-DD format."
+            )
+        }
+    }
+
+    private data class ScheduleRange(
+        val reservationId: String,
+        val moveInDate: LocalDate,
+        val plannedCheckoutDate: LocalDate,
+        val blockedUntilDate: LocalDate
+    )
+
+    private fun readScheduleRanges(
+        scheduleExists: Boolean,
+        rawRanges: Any?
+    ): List<ScheduleRange> {
+        if (!scheduleExists) {
+            check(rawRanges == null) {
+                "The bed schedule is invalid."
+            }
+            return emptyList()
+        }
+
+        check(rawRanges is List<*>) {
+            "The bed schedule ranges are invalid."
+        }
+
+        return rawRanges.map { item ->
+            check(item is Map<*, *>) {
+                "An existing bed schedule entry is invalid."
+            }
+
+            val reservationId = item["reservationId"] as? String
+                ?: throw IllegalStateException(
+                    "A schedule entry has no reservation ID."
+                )
+
+            val moveIn = item["moveInDate"] as? String
+                ?: throw IllegalStateException(
+                    "A schedule entry has no move-in date."
+                )
+
+            val checkout = item["plannedCheckoutDate"] as? String
+                ?: throw IllegalStateException(
+                    "A schedule entry has no checkout date."
+                )
+
+            val blockedUntil = item["blockedUntilDate"] as? String
+                ?: throw IllegalStateException(
+                    "A schedule entry has no blocked-until date."
+                )
+
+            val parsedMoveIn = parseDate(
+                moveIn,
+                "Existing reservation move-in date"
+            )
+
+            val parsedCheckout = parseDate(
+                checkout,
+                "Existing reservation checkout date"
+            )
+
+            val parsedBlockedUntil = parseDate(
+                blockedUntil,
+                "Existing reservation blocked-until date"
+            )
+
+            check(
+                parsedCheckout.isAfter(parsedMoveIn) &&
+                        parsedBlockedUntil.isAfter(parsedCheckout)
+            ) {
+                "An existing bed schedule entry has invalid dates."
+            }
+
+            ScheduleRange(
+                reservationId = reservationId,
+                moveInDate = parsedMoveIn,
+                plannedCheckoutDate = parsedCheckout,
+                blockedUntilDate = parsedBlockedUntil
             )
         }
     }
@@ -109,7 +189,6 @@ class ReservationRepository(
         return firestore.collection("reservations")
             .whereEqualTo("studentId", id)
             .addSnapshotListener { snapshot, error ->
-
                 if (error != null) {
                     onError(
                         error.localizedMessage
@@ -139,7 +218,6 @@ class ReservationRepository(
         return firestore.collection("reservations")
             .whereEqualTo("ownerId", id)
             .addSnapshotListener { snapshot, error ->
-
                 if (error != null) {
                     onError(
                         error.localizedMessage
@@ -268,9 +346,6 @@ class ReservationRepository(
             "Checkout date must be after the move-in date."
         }
 
-        // Read the actual property, room and bed documents.
-        // Do not trust display names, owner IDs or rent supplied by the client.
-
         val propertyRef = firestore.collection("properties")
             .document(request.propertyId)
 
@@ -368,47 +443,22 @@ class ReservationRepository(
         val reservationRef = firestore.collection("reservations")
             .document(reservationId)
 
-        val snapshot = reservationRef.get().await()
-
-        check(snapshot.exists()) {
-            "Reservation request not found."
-        }
-
-        val request = snapshot.toObject(Reservation::class.java)
-            ?: throw IllegalStateException(
-                "Reservation data is invalid."
-            )
-
-        check(
-            request.ownerId == currentUid &&
-                    request.status == ReservationStatus.PENDING.name
-        ) {
-            "This request cannot be confirmed."
-        }
-
-        val bedRef = firestore.collection("properties")
-            .document(request.propertyId)
-            .collection("rooms")
-            .document(request.roomId)
-            .collection("beds")
-            .document(request.bedId)
-
-        val settingsRef = firestore.collection("staySettings")
-            .document(request.propertyId)
-
-        val scheduleRef = firestore.collection("bedSchedules")
-            .document(
-                "${request.propertyId}_${request.roomId}_${request.bedId}"
-            )
+        val bedRefHolder = firestore.collection("properties")
 
         firestore.runTransaction { transaction ->
 
-            // All transaction reads happen before any transaction writes.
-
+            // Read the current reservation inside the transaction.
             val currentReservation = transaction.get(reservationRef)
-            val bed = transaction.get(bedRef)
-            val settingsDocument = transaction.get(settingsRef)
-            val schedule = transaction.get(scheduleRef)
+
+            check(currentReservation.exists()) {
+                "Reservation request not found."
+            }
+
+            val request = currentReservation.toObject(
+                Reservation::class.java
+            ) ?: throw IllegalStateException(
+                "Reservation data is invalid."
+            )
 
             check(
                 currentReservation.getString("status") ==
@@ -417,11 +467,38 @@ class ReservationRepository(
                 "This request has already been processed."
             }
 
-            check(
-                currentReservation.getString("ownerId") == currentUid
-            ) {
+            check(request.ownerId == currentUid) {
                 "You do not own this reservation."
             }
+
+            check(
+                request.propertyId.isNotBlank() &&
+                        request.roomId.isNotBlank() &&
+                        request.bedId.isNotBlank()
+            ) {
+                "Reservation property, room or bed details are invalid."
+            }
+
+            val bedRef = bedRefHolder
+                .document(request.propertyId)
+                .collection("rooms")
+                .document(request.roomId)
+                .collection("beds")
+                .document(request.bedId)
+
+            val settingsRef = firestore.collection("staySettings")
+                .document(request.propertyId)
+
+            val scheduleId =
+                "${request.propertyId}_${request.roomId}_${request.bedId}"
+
+            val scheduleRef = firestore.collection("bedSchedules")
+                .document(scheduleId)
+
+            // All remaining reads happen before any transaction writes.
+            val bed = transaction.get(bedRef)
+            val settingsDocument = transaction.get(settingsRef)
+            val schedule = transaction.get(scheduleRef)
 
             check(
                 bed.exists() &&
@@ -476,35 +553,32 @@ class ReservationRepository(
                 "The reservation dates are inconsistent."
             }
 
-            val ranges = (
-                    schedule.get("ranges") as? List<*>
-                    )?.mapNotNull { it as? Map<*, *> }
-                .orEmpty()
-
-            val conflict = ranges.any { range ->
-
-                val existingStartValue = range["moveInDate"] as? String
-                val existingEndValue = range["blockedUntilDate"] as? String
-
+            if (schedule.exists()) {
                 check(
-                    existingStartValue != null &&
-                            existingEndValue != null
+                    schedule.getString("propertyId") == request.propertyId &&
+                            schedule.getString("roomId") == request.roomId &&
+                            schedule.getString("bedId") == request.bedId
                 ) {
-                    "An existing bed schedule entry is invalid. Please contact support."
+                    "The existing schedule belongs to a different bed."
                 }
+            }
 
-                val existingStart = parseDate(
-                    existingStartValue,
-                    "Existing reservation move-in date"
-                )
+            val existingRanges = readScheduleRanges(
+                scheduleExists = schedule.exists(),
+                rawRanges = schedule.get("ranges")
+            )
 
-                val existingEnd = parseDate(
-                    existingEndValue,
-                    "Existing reservation blocked-until date"
-                )
+            check(
+                existingRanges.none {
+                    it.reservationId == reservationId
+                }
+            ) {
+                "This reservation is already present in the bed schedule."
+            }
 
-                moveIn.isBefore(existingEnd) &&
-                        existingStart.isBefore(blockedUntil)
+            val conflict = existingRanges.any { range ->
+                moveIn.isBefore(range.blockedUntilDate) &&
+                        range.moveInDate.isBefore(blockedUntil)
             }
 
             check(!conflict) {
@@ -518,10 +592,13 @@ class ReservationRepository(
                 "blockedUntilDate" to request.blockedUntilDate
             )
 
-            val existingRanges = ranges.map { range ->
-                range.entries.associate {
-                    it.key.toString() to it.value
-                }
+            val preservedRanges = existingRanges.map { range ->
+                mapOf(
+                    "reservationId" to range.reservationId,
+                    "moveInDate" to range.moveInDate.toString(),
+                    "plannedCheckoutDate" to range.plannedCheckoutDate.toString(),
+                    "blockedUntilDate" to range.blockedUntilDate.toString()
+                )
             }
 
             transaction.set(
@@ -530,7 +607,7 @@ class ReservationRepository(
                     "propertyId" to request.propertyId,
                     "roomId" to request.roomId,
                     "bedId" to request.bedId,
-                    "ranges" to (existingRanges + newRange),
+                    "ranges" to (preservedRanges + newRange),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ),
                 SetOptions.merge()
@@ -557,7 +634,6 @@ class ReservationRepository(
             .document(reservationId)
 
         firestore.runTransaction { transaction ->
-
             val document = transaction.get(ref)
 
             check(
@@ -589,7 +665,6 @@ class ReservationRepository(
             .document(reservationId)
 
         firestore.runTransaction { transaction ->
-
             val document = transaction.get(ref)
 
             check(
