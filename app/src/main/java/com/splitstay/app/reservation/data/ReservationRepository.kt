@@ -1,3 +1,4 @@
+
 package com.splitstay.app.reservation.data
 
 import com.google.firebase.Timestamp
@@ -9,35 +10,93 @@ import com.google.firebase.firestore.SetOptions
 import com.splitstay.app.data.remote.UserProfile
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 class ReservationRepository(
     private val firestore: FirebaseFirestore,
     private val auth: FirebaseAuth
 ) {
+
     private fun uid(): String = auth.currentUser?.uid
         ?: throw IllegalStateException("Please sign in again.")
 
     private suspend fun profile(): UserProfile {
         val id = uid()
-        val snapshot = firestore.collection("users").document(id).get().await()
+        val snapshot = firestore.collection("users")
+            .document(id)
+            .get()
+            .await()
 
         return snapshot.toObject(UserProfile::class.java)
-            ?: throw IllegalStateException("Your user profile could not be found.")
+            ?: throw IllegalStateException(
+                "Your user profile could not be found."
+            )
     }
 
     private suspend fun requireStudent() {
-        val p = profile()
+        val user = profile()
 
-        check(p.role == "STUDENT" && p.accountStatus == "ACTIVE") {
+        check(
+            user.role == "STUDENT" &&
+                    user.accountStatus == "ACTIVE"
+        ) {
             "An active student account is required."
         }
     }
 
     private suspend fun requireOwner() {
-        val p = profile()
+        val user = profile()
 
-        check(p.role == "OWNER" && p.accountStatus == "APPROVED") {
-            "Only an approved property owner can manage stay settings."
+        check(
+            user.role == "OWNER" &&
+                    user.accountStatus == "APPROVED"
+        ) {
+            "Only an approved property owner can manage reservations."
+        }
+    }
+
+    private fun defaultStaySettings(propertyId: String) =
+        StaySettings(propertyId = propertyId)
+
+    private fun validateStayDuration(
+        duration: Int,
+        settings: StaySettings
+    ) {
+        require(
+            settings.minimumStayMonths in 1..24 &&
+                    settings.maximumStayMonths in
+                    settings.minimumStayMonths..24
+        ) {
+            "The property's stay settings are invalid. Please contact the owner."
+        }
+
+        val offered = settings.offeredDurationsMonths
+            .distinct()
+
+        require(
+            offered.isNotEmpty() &&
+                    offered.all {
+                        it in settings.minimumStayMonths..settings.maximumStayMonths
+                    }
+        ) {
+            "The property's offered stay durations are invalid."
+        }
+
+        require(
+            duration in settings.minimumStayMonths..settings.maximumStayMonths &&
+                    duration in offered
+        ) {
+            "This stay duration is not offered by the property."
+        }
+    }
+
+    private fun parseDate(value: String, fieldName: String): LocalDate {
+        return try {
+            LocalDate.parse(value)
+        } catch (_: DateTimeParseException) {
+            throw IllegalArgumentException(
+                "$fieldName must be a valid date in YYYY-MM-DD format."
+            )
         }
     }
 
@@ -58,12 +117,14 @@ class ReservationRepository(
                     )
                 } else {
                     onChange(
-                        snapshot?.documents.orEmpty().mapNotNull {
-                            it.toObject(Reservation::class.java)
-                                ?.copy(id = it.id)
-                        }.sortedByDescending {
-                            it.createdAt?.seconds ?: 0L
-                        }
+                        snapshot?.documents.orEmpty()
+                            .mapNotNull { document ->
+                                document.toObject(Reservation::class.java)
+                                    ?.copy(id = document.id)
+                            }
+                            .sortedByDescending {
+                                it.createdAt?.seconds ?: 0L
+                            }
                     )
                 }
             }
@@ -86,12 +147,14 @@ class ReservationRepository(
                     )
                 } else {
                     onChange(
-                        snapshot?.documents.orEmpty().mapNotNull {
-                            it.toObject(Reservation::class.java)
-                                ?.copy(id = it.id)
-                        }.sortedByDescending {
-                            it.createdAt?.seconds ?: 0L
-                        }
+                        snapshot?.documents.orEmpty()
+                            .mapNotNull { document ->
+                                document.toObject(Reservation::class.java)
+                                    ?.copy(id = document.id)
+                            }
+                            .sortedByDescending {
+                                it.createdAt?.seconds ?: 0L
+                            }
                     )
                 }
             }
@@ -99,6 +162,10 @@ class ReservationRepository(
 
     suspend fun saveStaySettings(settings: StaySettings) {
         requireOwner()
+
+        require(settings.propertyId.isNotBlank()) {
+            "Select a valid property."
+        }
 
         require(settings.minimumStayMonths in 1..24) {
             "Minimum stay must be between 1 and 24 months."
@@ -124,48 +191,62 @@ class ReservationRepository(
             "Choose at least one offered duration within the minimum and maximum."
         }
 
-        val property = firestore.collection("properties")
+        val propertySnapshot = firestore.collection("properties")
             .document(settings.propertyId)
             .get()
             .await()
 
         check(
-            property.exists() &&
-                    property.getString("ownerUid") == uid()
+            propertySnapshot.exists() &&
+                    propertySnapshot.getString("ownerUid") == uid()
         ) {
             "You can only configure a property that belongs to you."
         }
 
+        val savedSettings = settings.copy(
+            ownerUid = uid(),
+            offeredDurationsMonths = durations
+        )
+
         firestore.collection("staySettings")
             .document(settings.propertyId)
-            .set(
-                settings.copy(
-                    ownerUid = uid(),
-                    offeredDurationsMonths = durations
-                ),
-                SetOptions.merge()
-            )
+            .set(savedSettings, SetOptions.merge())
             .await()
     }
 
     suspend fun getStaySettings(propertyId: String): StaySettings {
+        require(propertyId.isNotBlank()) {
+            "A valid property is required."
+        }
+
         val snapshot = firestore.collection("staySettings")
             .document(propertyId)
             .get()
             .await()
 
+        if (!snapshot.exists()) {
+            return defaultStaySettings(propertyId)
+        }
+
         return snapshot.toObject(StaySettings::class.java)
-            ?: StaySettings(propertyId = propertyId)
+            ?.copy(propertyId = propertyId)
+            ?: throw IllegalStateException(
+                "The property's stay settings could not be read."
+            )
     }
 
     suspend fun createRequest(request: ReservationRequest) {
         requireStudent()
 
-        val moveIn = LocalDate.parse(request.moveInDate)
-        val checkout = moveIn.plusMonths(
-            request.stayDurationMonths.toLong()
-        )
-        val blockedUntil = checkout.plusDays(1)
+        require(
+            request.propertyId.isNotBlank() &&
+                    request.roomId.isNotBlank() &&
+                    request.bedId.isNotBlank()
+        ) {
+            "The selected property, room or bed is invalid."
+        }
+
+        val moveIn = parseDate(request.moveInDate, "Move-in date")
 
         require(!moveIn.isBefore(LocalDate.now())) {
             "Move-in date cannot be in the past."
@@ -174,6 +255,21 @@ class ReservationRepository(
         require(request.stayDurationMonths in 1..24) {
             "Stay duration must be between 1 and 24 months."
         }
+
+        val checkout = try {
+            moveIn.plusMonths(request.stayDurationMonths.toLong())
+        } catch (_: Exception) {
+            throw IllegalArgumentException(
+                "The selected stay duration produces an invalid checkout date."
+            )
+        }
+
+        require(checkout.isAfter(moveIn)) {
+            "Checkout date must be after the move-in date."
+        }
+
+        // Read the actual property, room and bed documents.
+        // Do not trust display names, owner IDs or rent supplied by the client.
 
         val propertyRef = firestore.collection("properties")
             .document(request.propertyId)
@@ -188,29 +284,48 @@ class ReservationRepository(
         val room = roomRef.get().await()
         val bed = bedRef.get().await()
 
+        check(property.exists() && room.exists() && bed.exists()) {
+            "The selected property, room or bed could not be found."
+        }
+
+        val ownerId = property.getString("ownerUid").orEmpty()
+
+        check(ownerId.isNotBlank()) {
+            "The selected property does not have a valid owner."
+        }
+
         check(
-            property.exists() &&
-                    room.exists() &&
-                    bed.exists()
+            room.getString("ownerUid") == ownerId &&
+                    bed.getString("ownerUid") == ownerId
         ) {
-            "The selected bed is no longer available."
+            "The selected room or bed does not belong to this property owner."
         }
 
         check(bed.getString("status") == "AVAILABLE") {
-            "Only beds currently marked Available can receive future reservation requests in this milestone."
+            "This bed is not currently available for reservation requests."
+        }
+
+        val monthlyRent = bed.getDouble("monthlyRent") ?: 0.0
+
+        require(monthlyRent > 0.0) {
+            "The selected bed does not have a valid monthly rent."
         }
 
         val settings = getStaySettings(request.propertyId)
 
         check(
-            request.stayDurationMonths in
-                    settings.minimumStayMonths..settings.maximumStayMonths &&
-                    request.stayDurationMonths in settings.offeredDurationsMonths
+            settings.ownerUid.isBlank() ||
+                    settings.ownerUid == ownerId
         ) {
-            "This stay duration is not offered by the property."
+            "The property's stay settings do not match its owner."
         }
 
-        val p = profile()
+        validateStayDuration(
+            request.stayDurationMonths,
+            settings
+        )
+
+        val student = profile()
 
         val reservationRef = firestore.collection("reservations")
             .document()
@@ -218,20 +333,20 @@ class ReservationRepository(
         val reservation = Reservation(
             id = reservationRef.id,
             studentId = uid(),
-            studentName = p.fullName,
-            studentEmail = p.email,
-            studentPhone = p.phoneNumber,
-            ownerId = property.getString("ownerUid").orEmpty(),
+            studentName = student.fullName,
+            studentEmail = student.email,
+            studentPhone = student.phoneNumber,
+            ownerId = ownerId,
             propertyId = request.propertyId,
-            propertyName = request.propertyName,
+            propertyName = property.getString("propertyName").orEmpty(),
             roomId = request.roomId,
-            roomNumber = request.roomNumber,
+            roomNumber = room.getString("roomNumber").orEmpty(),
             bedId = request.bedId,
-            bedNumber = request.bedNumber,
-            monthlyRent = request.monthlyRent,
+            bedNumber = bed.getString("bedNumber").orEmpty(),
+            monthlyRent = monthlyRent,
             moveInDate = moveIn.toString(),
             plannedCheckoutDate = checkout.toString(),
-            blockedUntilDate = blockedUntil.toString(),
+            blockedUntilDate = checkout.plusDays(1).toString(),
             stayDurationMonths = request.stayDurationMonths,
             status = ReservationStatus.PENDING.name,
             createdAt = Timestamp.now(),
@@ -244,6 +359,12 @@ class ReservationRepository(
     suspend fun confirmReservation(reservationId: String) {
         requireOwner()
 
+        require(reservationId.isNotBlank()) {
+            "A valid reservation is required."
+        }
+
+        val currentUid = uid()
+
         val reservationRef = firestore.collection("reservations")
             .document(reservationId)
 
@@ -254,10 +375,12 @@ class ReservationRepository(
         }
 
         val request = snapshot.toObject(Reservation::class.java)
-            ?: throw IllegalStateException("Reservation data is invalid.")
+            ?: throw IllegalStateException(
+                "Reservation data is invalid."
+            )
 
         check(
-            request.ownerId == uid() &&
+            request.ownerId == currentUid &&
                     request.status == ReservationStatus.PENDING.name
         ) {
             "This request cannot be confirmed."
@@ -270,6 +393,9 @@ class ReservationRepository(
             .collection("beds")
             .document(request.bedId)
 
+        val settingsRef = firestore.collection("staySettings")
+            .document(request.propertyId)
+
         val scheduleRef = firestore.collection("bedSchedules")
             .document(
                 "${request.propertyId}_${request.roomId}_${request.bedId}"
@@ -277,8 +403,11 @@ class ReservationRepository(
 
         firestore.runTransaction { transaction ->
 
+            // All transaction reads happen before any transaction writes.
+
             val currentReservation = transaction.get(reservationRef)
             val bed = transaction.get(bedRef)
+            val settingsDocument = transaction.get(settingsRef)
             val schedule = transaction.get(scheduleRef)
 
             check(
@@ -288,34 +417,90 @@ class ReservationRepository(
                 "This request has already been processed."
             }
 
-            check(currentReservation.getString("ownerId") == uid()) {
+            check(
+                currentReservation.getString("ownerId") == currentUid
+            ) {
                 "You do not own this reservation."
             }
 
             check(
                 bed.exists() &&
-                        bed.getString("status") == "AVAILABLE"
+                        bed.getString("status") == "AVAILABLE" &&
+                        bed.getString("ownerUid") == currentUid
             ) {
-                "This bed is not currently available for a future reservation."
+                "This bed is no longer available for reservation."
             }
 
-            val moveIn = LocalDate.parse(request.moveInDate)
-            val blockedUntil = LocalDate.parse(request.blockedUntilDate)
+            val settings = if (settingsDocument.exists()) {
+                settingsDocument.toObject(StaySettings::class.java)
+                    ?: throw IllegalStateException(
+                        "The property's stay settings are invalid."
+                    )
+            } else {
+                defaultStaySettings(request.propertyId)
+            }
+
+            check(
+                settings.ownerUid.isBlank() ||
+                        settings.ownerUid == currentUid
+            ) {
+                "The property's stay settings do not match its owner."
+            }
+
+            validateStayDuration(
+                request.stayDurationMonths,
+                settings
+            )
+
+            val moveIn = parseDate(
+                request.moveInDate,
+                "Move-in date"
+            )
+
+            val checkout = parseDate(
+                request.plannedCheckoutDate,
+                "Checkout date"
+            )
+
+            val blockedUntil = parseDate(
+                request.blockedUntilDate,
+                "Blocked-until date"
+            )
+
+            check(
+                checkout == moveIn.plusMonths(
+                    request.stayDurationMonths.toLong()
+                ) &&
+                        blockedUntil == checkout.plusDays(1)
+            ) {
+                "The reservation dates are inconsistent."
+            }
 
             val ranges = (
                     schedule.get("ranges") as? List<*>
-                    )?.mapNotNull {
-                    it as? Map<*, *>
-                }.orEmpty()
+                    )?.mapNotNull { it as? Map<*, *> }
+                .orEmpty()
 
             val conflict = ranges.any { range ->
 
-                val existingStart = LocalDate.parse(
-                    range["moveInDate"] as String
+                val existingStartValue = range["moveInDate"] as? String
+                val existingEndValue = range["blockedUntilDate"] as? String
+
+                check(
+                    existingStartValue != null &&
+                            existingEndValue != null
+                ) {
+                    "An existing bed schedule entry is invalid. Please contact support."
+                }
+
+                val existingStart = parseDate(
+                    existingStartValue,
+                    "Existing reservation move-in date"
                 )
 
-                val existingEnd = LocalDate.parse(
-                    range["blockedUntilDate"] as String
+                val existingEnd = parseDate(
+                    existingEndValue,
+                    "Existing reservation blocked-until date"
                 )
 
                 moveIn.isBefore(existingEnd) &&
@@ -366,16 +551,18 @@ class ReservationRepository(
     suspend fun rejectReservation(reservationId: String) {
         requireOwner()
 
+        val currentUid = uid()
+
         val ref = firestore.collection("reservations")
             .document(reservationId)
 
         firestore.runTransaction { transaction ->
 
-            val doc = transaction.get(ref)
+            val document = transaction.get(ref)
 
             check(
-                doc.getString("ownerId") == uid() &&
-                        doc.getString("status") ==
+                document.getString("ownerId") == currentUid &&
+                        document.getString("status") ==
                         ReservationStatus.PENDING.name
             ) {
                 "This request cannot be rejected."
@@ -383,14 +570,10 @@ class ReservationRepository(
 
             transaction.update(
                 ref,
-                "status",
-                ReservationStatus.REJECTED.name
-            )
-
-            transaction.update(
-                ref,
-                "updatedAt",
-                FieldValue.serverTimestamp()
+                mapOf(
+                    "status" to ReservationStatus.REJECTED.name,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
             )
 
             null
@@ -400,16 +583,18 @@ class ReservationRepository(
     suspend fun cancelPendingReservation(reservationId: String) {
         requireStudent()
 
+        val currentUid = uid()
+
         val ref = firestore.collection("reservations")
             .document(reservationId)
 
         firestore.runTransaction { transaction ->
 
-            val doc = transaction.get(ref)
+            val document = transaction.get(ref)
 
             check(
-                doc.getString("studentId") == uid() &&
-                        doc.getString("status") ==
+                document.getString("studentId") == currentUid &&
+                        document.getString("status") ==
                         ReservationStatus.PENDING.name
             ) {
                 "Only your pending reservation can be cancelled."
@@ -417,14 +602,10 @@ class ReservationRepository(
 
             transaction.update(
                 ref,
-                "status",
-                ReservationStatus.CANCELLED.name
-            )
-
-            transaction.update(
-                ref,
-                "updatedAt",
-                FieldValue.serverTimestamp()
+                mapOf(
+                    "status" to ReservationStatus.CANCELLED.name,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
             )
 
             null
