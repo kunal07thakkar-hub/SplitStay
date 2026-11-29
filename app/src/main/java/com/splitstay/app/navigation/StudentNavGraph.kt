@@ -1,4 +1,3 @@
-
 package com.splitstay.app.navigation
 
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +16,8 @@ import com.splitstay.app.reservation.data.ReservationRequest
 import com.splitstay.app.reservation.presentation.ReservationViewModel
 import com.splitstay.app.reservation.presentation.StudentReservationRequestScreen
 import com.splitstay.app.reservation.presentation.StudentReservationsScreen
+import com.splitstay.app.reservation.presentation.StudentStayExtensionScreen
+import com.splitstay.app.reservation.presentation.StudentStayExtensionsScreen
 import com.splitstay.app.room.presentation.RoomBedViewModel
 import com.splitstay.app.student.presentation.StudentDashboardScreen
 import com.splitstay.app.student.presentation.StudentExploreScreen
@@ -67,6 +68,38 @@ fun NavGraphBuilder.studentNavGraph(
                 viewModel = reservationViewModel,
                 onBack = { navController.popBackStack() }
             )
+        }
+
+        composable<StudentStayExtensions> {
+            StudentStayExtensionsScreen(
+                viewModel = reservationViewModel,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<StudentStayExtensionRoute> { entry ->
+            val route = entry.toRoute<StudentStayExtensionRoute>()
+            val state by reservationViewModel.uiState.collectAsState()
+
+            LaunchedEffect(Unit) {
+                reservationViewModel.observeStudentReservations()
+            }
+
+            val reservation = state.reservations.firstOrNull {
+                it.id == route.reservationId
+            }
+
+            if (reservation != null) {
+                StudentStayExtensionScreen(
+                    reservation = reservation,
+                    viewModel = reservationViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                androidx.compose.material3.Text(
+                    "Loading reservation details. Please go back and try again."
+                )
+            }
         }
 
         composable<StudentExplore> {
@@ -132,7 +165,9 @@ fun NavGraphBuilder.studentNavGraph(
                 rooms = rooms,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
-                onRetry = { roomBedViewModel.retryStudentRooms(route.propertyId) },
+                onRetry = {
+                    roomBedViewModel.retryStudentRooms(route.propertyId)
+                },
                 onBack = { navController.popBackStack() },
                 onRoomClick = { roomId ->
                     navController.navigate(
@@ -151,7 +186,10 @@ fun NavGraphBuilder.studentNavGraph(
             val errorMessage by roomBedViewModel.studentError.collectAsState()
             val bookingState by bookingViewModel.uiState.collectAsState()
 
-            val selectedRoom = rooms.firstOrNull { it.id == route.roomId }
+            val selectedRoom = rooms.firstOrNull {
+                it.id == route.roomId
+            }
+
             val selectedProperty = properties.firstOrNull {
                 it.id == route.propertyId
             }
@@ -208,9 +246,17 @@ fun NavGraphBuilder.studentNavGraph(
             val rooms by roomBedViewModel.studentRooms.collectAsState()
             val beds by roomBedViewModel.studentBeds.collectAsState()
 
-            val property = properties.firstOrNull { it.id == route.propertyId }
-            val room = rooms.firstOrNull { it.id == route.roomId }
-            val bed = beds.firstOrNull { it.id == route.bedId }
+            val property = properties.firstOrNull {
+                it.id == route.propertyId
+            }
+
+            val room = rooms.firstOrNull {
+                it.id == route.roomId
+            }
+
+            val bed = beds.firstOrNull {
+                it.id == route.bedId
+            }
 
             LaunchedEffect(route.propertyId, route.roomId) {
                 roomBedViewModel.observeStudentRooms(route.propertyId)

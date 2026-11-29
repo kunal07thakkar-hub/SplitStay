@@ -41,7 +41,7 @@ fun StudentReservationsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Future Reservations") },
+                title = { Text("My Reservations") },
                 navigationIcon = {
                     OutlinedButton(onClick = onBack) {
                         Text("Back")
@@ -50,14 +50,12 @@ fun StudentReservationsScreen(
             )
         }
     ) { padding ->
-
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp)
         ) {
-
             state.error?.let {
                 Text(
                     it,
@@ -72,26 +70,33 @@ fun StudentReservationsScreen(
                 )
             }
 
-            if (state.reservations.isEmpty()) {
-                Text("No future reservation requests yet.")
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(
-                        state.reservations,
-                        key = { it.id }
-                    ) { item ->
+            when {
+                state.isLoading && state.reservations.isEmpty() -> {
+                    Text("Loading reservations…")
+                }
 
-                        ReservationCard(
-                            item = item,
-                            owner = false,
-                            submitting = state.isSubmitting,
-                            onConfirm = {},
-                            onRejectOrCancel = {
-                                viewModel.cancel(item.id)
-                            }
-                        )
+                state.reservations.isEmpty() -> {
+                    Text("You have no reservation requests yet.")
+                }
+
+                else -> {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(
+                            state.reservations,
+                            key = { it.id }
+                        ) { item ->
+                            ReservationCard(
+                                item = item,
+                                owner = false,
+                                submitting = state.isSubmitting,
+                                onConfirm = {},
+                                onRejectOrCancel = {
+                                    viewModel.cancel(item.id)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -114,7 +119,7 @@ fun OwnerReservationsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Future Reservation Requests") },
+                title = { Text("Reservation Requests") },
                 navigationIcon = {
                     OutlinedButton(onClick = onBack) {
                         Text("Back")
@@ -123,14 +128,12 @@ fun OwnerReservationsScreen(
             )
         }
     ) { padding ->
-
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp)
         ) {
-
             state.error?.let {
                 Text(
                     it,
@@ -145,28 +148,35 @@ fun OwnerReservationsScreen(
                 )
             }
 
-            if (state.reservations.isEmpty()) {
-                Text("No future reservation requests.")
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(
-                        state.reservations,
-                        key = { it.id }
-                    ) { item ->
+            when {
+                state.isLoading && state.reservations.isEmpty() -> {
+                    Text("Loading reservation requests…")
+                }
 
-                        ReservationCard(
-                            item = item,
-                            owner = true,
-                            submitting = state.isSubmitting,
-                            onConfirm = {
-                                viewModel.confirm(item.id)
-                            },
-                            onRejectOrCancel = {
-                                viewModel.reject(item.id)
-                            }
-                        )
+                state.reservations.isEmpty() -> {
+                    Text("No reservation requests.")
+                }
+
+                else -> {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(
+                            state.reservations,
+                            key = { it.id }
+                        ) { item ->
+                            ReservationCard(
+                                item = item,
+                                owner = true,
+                                submitting = state.isSubmitting,
+                                onConfirm = {
+                                    viewModel.confirm(item.id)
+                                },
+                                onRejectOrCancel = {
+                                    viewModel.reject(item.id)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -182,18 +192,22 @@ private fun ReservationCard(
     onConfirm: () -> Unit,
     onRejectOrCancel: () -> Unit
 ) {
+    val nextAvailableDate = runCatching {
+        java.time.LocalDate.parse(item.plannedCheckoutDate)
+            .plusDays(1)
+            .toString()
+    }.getOrDefault("Not available")
+
     Card(
-        Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
-
         Column(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-
             Text(
                 item.propertyName,
                 style = MaterialTheme.typography.titleMedium,
@@ -202,8 +216,11 @@ private fun ReservationCard(
 
             Text("Room ${item.roomNumber} • Bed ${item.bedNumber}")
             Text("Move-in: ${item.moveInDate}")
-            Text("Planned checkout: ${item.plannedCheckoutDate}")
-            Text("Cleaning buffer ends: ${item.blockedUntilDate}")
+            Text("Final checkout: ${item.plannedCheckoutDate}")
+
+            if (item.status == "CONFIRMED") {
+                Text("Expected available from: $nextAvailableDate")
+            }
 
             Text(
                 "Stay: ${item.stayDurationMonths} months • " +
@@ -220,14 +237,11 @@ private fun ReservationCard(
             }
 
             if (item.status == "PENDING") {
-
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-
                     if (owner) {
-
                         Button(
                             onClick = onConfirm,
                             enabled = !submitting,
@@ -243,9 +257,7 @@ private fun ReservationCard(
                         ) {
                             Text("Reject")
                         }
-
                     } else {
-
                         OutlinedButton(
                             onClick = onRejectOrCancel,
                             enabled = !submitting,

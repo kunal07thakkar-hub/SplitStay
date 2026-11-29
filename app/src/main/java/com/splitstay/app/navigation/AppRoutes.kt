@@ -1,4 +1,3 @@
-
 package com.splitstay.app.navigation
 
 import kotlinx.serialization.Serializable
@@ -40,10 +39,17 @@ data object StudentReservations
 data object StudentExplore
 
 @Serializable
-data class StudentPropertyDetails(val propertyId: String)
+data object StudentStayExtensions
 
 @Serializable
-data class StudentRooms(val propertyId: String)
+data class StudentPropertyDetails(
+    val propertyId: String
+)
+
+@Serializable
+data class StudentRooms(
+    val propertyId: String
+)
 
 @Serializable
 data class StudentBeds(
@@ -56,6 +62,11 @@ data class StudentReservationRequestRoute(
     val propertyId: String,
     val roomId: String,
     val bedId: String
+)
+
+@Serializable
+data class StudentStayExtensionRoute(
+    val reservationId: String
 )
 
 @Serializable
@@ -78,6 +89,9 @@ data object OwnerStaySettings
 
 @Serializable
 data object OwnerReservations
+
+@Serializable
+data object OwnerStayExtensions
 
 @Serializable
 data object OwnerKycRequired

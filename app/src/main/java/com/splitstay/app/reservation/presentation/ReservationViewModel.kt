@@ -3,11 +3,11 @@ package com.splitstay.app.reservation.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.CreationExtras
 import com.google.firebase.firestore.ListenerRegistration
 import com.splitstay.app.reservation.data.Reservation
 import com.splitstay.app.reservation.data.ReservationRepository
 import com.splitstay.app.reservation.data.ReservationRequest
+import com.splitstay.app.reservation.data.StayExtension
 import com.splitstay.app.reservation.data.StaySettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 
 data class ReservationUiState(
     val reservations: List<Reservation> = emptyList(),
+    val extensions: List<StayExtension> = emptyList(),
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
     val error: String? = null,
@@ -29,38 +30,85 @@ class ReservationViewModel(
     private val _uiState = MutableStateFlow(ReservationUiState())
     val uiState: StateFlow<ReservationUiState> = _uiState.asStateFlow()
 
-    private var listener: ListenerRegistration? = null
+    private var reservationListener: ListenerRegistration? = null
+    private var extensionListener: ListenerRegistration? = null
 
-    fun observeStudentReservations() = observe(true)
+    fun observeStudentReservations() {
+        observeReservations(student = true)
+    }
 
-    fun observeOwnerReservations() = observe(false)
+    fun observeOwnerReservations() {
+        observeReservations(student = false)
+    }
 
-    private fun observe(student: Boolean) {
-        listener?.remove()
+    private fun observeReservations(student: Boolean) {
+        reservationListener?.remove()
 
         _uiState.value = _uiState.value.copy(
             isLoading = true,
             error = null
         )
 
-        listener = if (student) {
+        reservationListener = if (student) {
             repository.observeStudentReservations(
-                ::onReservations,
-                ::onError
+                onChange = {
+                    _uiState.value = _uiState.value.copy(
+                        reservations = it,
+                        isLoading = false
+                    )
+                },
+                onError = ::onError
             )
         } else {
             repository.observeOwnerReservations(
-                ::onReservations,
-                ::onError
+                onChange = {
+                    _uiState.value = _uiState.value.copy(
+                        reservations = it,
+                        isLoading = false
+                    )
+                },
+                onError = ::onError
             )
         }
     }
 
-    private fun onReservations(items: List<Reservation>) {
+    fun observeStudentExtensions() {
+        observeExtensions(student = true)
+    }
+
+    fun observeOwnerExtensions() {
+        observeExtensions(student = false)
+    }
+
+    private fun observeExtensions(student: Boolean) {
+        extensionListener?.remove()
+
         _uiState.value = _uiState.value.copy(
-            reservations = items,
-            isLoading = false
+            isLoading = true,
+            error = null
         )
+
+        extensionListener = if (student) {
+            repository.observeStudentExtensions(
+                onChange = {
+                    _uiState.value = _uiState.value.copy(
+                        extensions = it,
+                        isLoading = false
+                    )
+                },
+                onError = ::onError
+            )
+        } else {
+            repository.observeOwnerExtensions(
+                onChange = {
+                    _uiState.value = _uiState.value.copy(
+                        extensions = it,
+                        isLoading = false
+                    )
+                },
+                onError = ::onError
+            )
+        }
     }
 
     private fun onError(message: String) {
@@ -70,30 +118,35 @@ class ReservationViewModel(
         )
     }
 
-    fun createRequest(request: ReservationRequest) =
+    fun createRequest(request: ReservationRequest) {
         execute("Reservation request submitted.") {
             repository.createRequest(request)
         }
+    }
 
-    fun confirm(id: String) =
+    fun confirm(id: String) {
         execute("Reservation confirmed. The dates are now protected.") {
             repository.confirmReservation(id)
         }
+    }
 
-    fun reject(id: String) =
+    fun reject(id: String) {
         execute("Reservation request rejected.") {
             repository.rejectReservation(id)
         }
+    }
 
-    fun cancel(id: String) =
+    fun cancel(id: String) {
         execute("Pending reservation cancelled.") {
             repository.cancelPendingReservation(id)
         }
+    }
 
-    fun saveSettings(settings: StaySettings) =
+    fun saveSettings(settings: StaySettings) {
         execute("Stay settings saved.") {
             repository.saveStaySettings(settings)
         }
+    }
 
     fun loadSettings(
         propertyId: String,
@@ -111,12 +164,45 @@ class ReservationViewModel(
         }
     }
 
+    fun requestExtension(
+        reservationId: String,
+        requestedCheckoutDate: String,
+        additionalRent: Double
+    ) {
+        execute("Extension request submitted.") {
+            repository.createExtensionRequest(
+                reservationId = reservationId,
+                requestedCheckoutDate = requestedCheckoutDate,
+                additionalRent = additionalRent
+            )
+        }
+    }
+
+    fun approveExtension(extensionId: String) {
+        execute("Stay extension approved.") {
+            repository.decideExtension(
+                extensionId = extensionId,
+                approve = true
+            )
+        }
+    }
+
+    fun rejectExtension(extensionId: String) {
+        execute("Stay extension rejected.") {
+            repository.decideExtension(
+                extensionId = extensionId,
+                approve = false
+            )
+        }
+    }
+
     private fun execute(
         success: String,
         action: suspend () -> Unit
     ) {
-        viewModelScope.launch {
+        if (_uiState.value.isSubmitting) return
 
+        viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isSubmitting = true,
                 error = null,
@@ -147,7 +233,8 @@ class ReservationViewModel(
     }
 
     override fun onCleared() {
-        listener?.remove()
+        reservationListener?.remove()
+        extensionListener?.remove()
         super.onCleared()
     }
 }
@@ -168,5 +255,4 @@ class ReservationViewModelFactory(
 
         return ReservationViewModel(repository) as T
     }
-
 }

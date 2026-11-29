@@ -3,7 +3,16 @@ package com.splitstay.app.reservation.data
 import com.google.firebase.Timestamp
 
 enum class ReservationStatus {
-    PENDING, CONFIRMED, REJECTED, CANCELLED
+    PENDING,
+    CONFIRMED,
+    REJECTED,
+    CANCELLED
+}
+
+enum class StayExtensionStatus {
+    PENDING,
+    APPROVED,
+    REJECTED
 }
 
 data class StaySettings(
@@ -30,7 +39,6 @@ data class Reservation(
     val monthlyRent: Double = 0.0,
     val moveInDate: String = "",
     val plannedCheckoutDate: String = "",
-    val blockedUntilDate: String = "",
     val stayDurationMonths: Int = 1,
     val status: String = ReservationStatus.PENDING.name,
     val createdAt: Timestamp? = null,
@@ -47,4 +55,36 @@ data class ReservationRequest(
     val monthlyRent: Double,
     val moveInDate: String,
     val stayDurationMonths: Int
+)
+
+data class ScheduleRange(
+    val reservationId: String = "",
+    val moveInDate: String = "",
+    val plannedCheckoutDate: String = ""
+) {
+    /**
+     * The checkout date itself is occupied.
+     * The bed becomes available the following calendar day.
+     */
+    fun nextAvailableDate(): String {
+        return java.time.LocalDate.parse(plannedCheckoutDate)
+            .plusDays(1)
+            .toString()
+    }
+}
+
+data class StayExtension(
+    val id: String = "",
+    val reservationId: String = "",
+    val studentId: String = "",
+    val ownerId: String = "",
+    val propertyId: String = "",
+    val roomId: String = "",
+    val bedId: String = "",
+    val currentCheckoutDate: String = "",
+    val requestedCheckoutDate: String = "",
+    val additionalRent: Double = 0.0,
+    val status: String = StayExtensionStatus.PENDING.name,
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null
 )
