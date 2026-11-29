@@ -1,3 +1,4 @@
+
 package com.splitstay.app.reservation.presentation
 
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,13 +48,14 @@ fun StaySettingsScreen(
     var durations by remember { mutableStateOf(setOf(1, 3, 6, 12)) }
 
     val state by viewModel.uiState.collectAsState()
+    val scrollState = rememberScrollState()
 
     LaunchedEffect(selectedProperty?.id) {
         selectedProperty?.let { property ->
-            viewModel.loadSettings(property.id) {
-                minimum = it.minimumStayMonths.toString()
-                maximum = it.maximumStayMonths.toString()
-                durations = it.offeredDurationsMonths.toSet()
+            viewModel.loadSettings(property.id) { settings ->
+                minimum = settings.minimumStayMonths.toString()
+                maximum = settings.maximumStayMonths.toString()
+                durations = settings.offeredDurationsMonths.toSet()
             }
         }
     }
@@ -59,7 +63,9 @@ fun StaySettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Stay duration settings") },
+                title = {
+                    Text("Stay duration settings")
+                },
                 navigationIcon = {
                     OutlinedButton(onClick = onBack) {
                         Text("Back")
@@ -73,6 +79,7 @@ fun StaySettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(scrollState)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -108,7 +115,9 @@ fun StaySettingsScreen(
                     onValueChange = {
                         minimum = it.filter(Char::isDigit)
                     },
-                    label = { Text("Minimum stay (months)") },
+                    label = {
+                        Text("Minimum stay (months)")
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -117,14 +126,21 @@ fun StaySettingsScreen(
                     onValueChange = {
                         maximum = it.filter(Char::isDigit)
                     },
-                    label = { Text("Maximum stay (months)") },
+                    label = {
+                        Text("Maximum stay (months)")
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Stay durations students can choose")
+                Text(
+                    "Stay durations students can choose",
+                    style = MaterialTheme.typography.titleMedium
+                )
 
                 listOf(1, 2, 3, 6, 9, 12, 18, 24).forEach { month ->
-                    Row {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Checkbox(
                             checked = month in durations,
                             onCheckedChange = { checked ->
@@ -137,21 +153,22 @@ fun StaySettingsScreen(
                         )
 
                         Text(
-                            "$month month${if (month == 1) "" else "s"}"
+                            text = "$month month${if (month == 1) "" else "s"}",
+                            modifier = Modifier.padding(top = 12.dp)
                         )
                     }
                 }
 
-                state.error?.let {
+                state.error?.let { error ->
                     Text(
-                        it,
+                        text = error,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
 
-                state.message?.let {
+                state.message?.let { message ->
                     Text(
-                        it,
+                        text = message,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -187,6 +204,8 @@ fun StaySettingsScreen(
                         }
                     )
                 }
+
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
