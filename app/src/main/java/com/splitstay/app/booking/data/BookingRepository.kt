@@ -1,4 +1,3 @@
-
 package com.splitstay.app.booking.data
 
 import com.google.firebase.Timestamp
@@ -10,6 +9,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.time.LocalDate
 
 class BookingRepository(
     private val firestore: FirebaseFirestore,
@@ -37,7 +37,8 @@ class BookingRepository(
             .get()
             .await()
 
-        if (profile.getString("role") != "STUDENT" ||
+        if (
+            profile.getString("role") != "STUDENT" ||
             profile.getString("accountStatus") != "ACTIVE"
         ) {
             throw IllegalStateException("An active student account is required.")
@@ -62,7 +63,8 @@ class BookingRepository(
             .get()
             .await()
 
-        if (profile.getString("role") != "OWNER" ||
+        if (
+            profile.getString("role") != "OWNER" ||
             profile.getString("accountStatus") != "APPROVED"
         ) {
             throw IllegalStateException("Only approved owners can manage bookings.")
@@ -112,6 +114,8 @@ class BookingRepository(
                             bedId = doc.getString("bedId").orEmpty(),
                             bedNumber = doc.getString("bedNumber").orEmpty(),
                             monthlyRent = doc.getDouble("monthlyRent") ?: 0.0,
+                            moveInDate = doc.getString("moveInDate").orEmpty(),
+                            moveOutDate = doc.getString("moveOutDate").orEmpty(),
                             status = doc.getString("status")
                                 ?: BookingStatus.PENDING.name,
                             createdAt = doc.getTimestamp("createdAt"),
@@ -141,8 +145,33 @@ class BookingRepository(
     suspend fun requestBooking(
         propertyId: String,
         roomId: String,
-        bedId: String
+        bedId: String,
+        moveInDate: String,
+        moveOutDate: String
     ): String {
+
+        val parsedMoveIn = runCatching {
+            LocalDate.parse(moveInDate)
+        }.getOrElse {
+            throw IllegalArgumentException("Please select a valid move-in date.")
+        }
+
+        val parsedMoveOut = runCatching {
+            LocalDate.parse(moveOutDate)
+        }.getOrElse {
+            throw IllegalArgumentException("Please select a valid move-out date.")
+        }
+
+        if (parsedMoveIn.isBefore(LocalDate.now())) {
+            throw IllegalArgumentException("Move-in date cannot be in the past.")
+        }
+
+        if (!parsedMoveOut.isAfter(parsedMoveIn)) {
+            throw IllegalArgumentException(
+                "Move-out date must be after the move-in date."
+            )
+        }
+
         val studentUid = verifyStudent()
         val user = auth.currentUser
             ?: throw IllegalStateException("Please sign in again.")
@@ -192,7 +221,8 @@ class BookingRepository(
             val ownerUid = property.getString("ownerUid")
                 ?: throw IllegalStateException("Property owner not found.")
 
-            if (room.getString("ownerUid") != ownerUid ||
+            if (
+                room.getString("ownerUid") != ownerUid ||
                 bed.getString("ownerUid") != ownerUid
             ) {
                 throw IllegalStateException("Invalid room or bed ownership.")
@@ -219,6 +249,8 @@ class BookingRepository(
                 "bedId" to bedId,
                 "bedNumber" to bed.getString("bedNumber").orEmpty(),
                 "monthlyRent" to (bed.getDouble("monthlyRent") ?: 0.0),
+                "moveInDate" to moveInDate,
+                "moveOutDate" to moveOutDate,
                 "status" to BookingStatus.PENDING.name,
                 "createdAt" to now,
                 "updatedAt" to now
@@ -279,16 +311,20 @@ class BookingRepository(
             val property = transaction.get(propertyRef)
             val bed = transaction.get(bedRef)
 
-            if (!property.exists() ||
+            if (
+                !property.exists() ||
                 property.getString("ownerUid") != ownerUid
             ) {
                 throw IllegalStateException("You do not own this property.")
             }
 
-            if (bed.getString("status") != "LOCKED" ||
+            if (
+                bed.getString("status") != "LOCKED" ||
                 bed.getString("activeBookingId") != bookingId
             ) {
-                throw IllegalStateException("The bed is no longer locked for this booking.")
+                throw IllegalStateException(
+                    "The bed is no longer locked for this booking."
+                )
             }
 
             val now = Timestamp.now()
@@ -352,13 +388,15 @@ class BookingRepository(
             val property = transaction.get(propertyRef)
             val bed = transaction.get(bedRef)
 
-            if (!property.exists() ||
+            if (
+                !property.exists() ||
                 property.getString("ownerUid") != ownerUid
             ) {
                 throw IllegalStateException("You do not own this property.")
             }
 
-            if (bed.getString("status") != "LOCKED" ||
+            if (
+                bed.getString("status") != "LOCKED" ||
                 bed.getString("activeBookingId") != bookingId
             ) {
                 throw IllegalStateException("The bed lock does not match this booking.")
@@ -428,7 +466,8 @@ class BookingRepository(
                 throw IllegalStateException("Bed not found.")
             }
 
-            if (bed.getString("status") != "LOCKED" ||
+            if (
+                bed.getString("status") != "LOCKED" ||
                 bed.getString("activeBookingId") != bookingId ||
                 bed.getString("lockedByStudentId") != studentUid
             ) {

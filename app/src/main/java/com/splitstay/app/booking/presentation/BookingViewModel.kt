@@ -1,4 +1,3 @@
-
 package com.splitstay.app.booking.presentation
 
 import androidx.lifecycle.ViewModel
@@ -32,7 +31,9 @@ class BookingViewModel(
     fun requestBooking(
         propertyId: String,
         roomId: String,
-        bedId: String
+        bedId: String,
+        moveInDate: String,
+        moveOutDate: String
     ) {
         if (_uiState.value.isSubmitting) return
 
@@ -47,7 +48,9 @@ class BookingViewModel(
                 repository.requestBooking(
                     propertyId = propertyId,
                     roomId = roomId,
-                    bedId = bedId
+                    bedId = bedId,
+                    moveInDate = moveInDate,
+                    moveOutDate = moveOutDate
                 )
 
                 _uiState.value = _uiState.value.copy(

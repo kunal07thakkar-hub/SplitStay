@@ -1,4 +1,3 @@
-
 package com.splitstay.app.booking.presentation
 
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.splitstay.app.booking.data.Booking
+import com.splitstay.app.booking.data.formatBookingDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,7 +116,6 @@ fun StudentBookingsScreen(
                 .padding(paddingValues)
                 .padding(16.dp)
         ) {
-
             Text(
                 text = "Your booking requests and their latest status",
                 style = MaterialTheme.typography.bodyMedium,
@@ -206,7 +205,6 @@ private fun StudentBookingCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-
             Text(
                 text = booking.propertyName.ifBlank {
                     "Property booking"
@@ -223,6 +221,14 @@ private fun StudentBookingCard(
 
             Text("Room: ${booking.roomNumber}")
             Text("Bed: ${booking.bedNumber}")
+
+            if (booking.moveInDate.isNotBlank()) {
+                Text("Move-in: ${formatBookingDate(booking.moveInDate)}")
+            }
+
+            if (booking.moveOutDate.isNotBlank()) {
+                Text("Move-out: ${formatBookingDate(booking.moveOutDate)}")
+            }
 
             Text(
                 text = "Monthly rent: ₹${booking.monthlyRent.toInt()}",
