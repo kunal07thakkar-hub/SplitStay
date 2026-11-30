@@ -8,11 +8,25 @@ import com.splitstay.app.booking.data.BedInquiry
 import com.splitstay.app.booking.data.BedInquiryStatus
 import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.booking.data.BookingRepository
+import com.splitstay.app.booking.data.BookingStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+private data class BedInquiryObservationKey(
+    val propertyId: String,
+    val roomId: String,
+    val bedId: String
+)
 
 data class BookingUiState(
     val isLoading: Boolean = false,
@@ -20,9 +34,17 @@ data class BookingUiState(
     val bookings: List<Booking> = emptyList(),
     val error: String? = null,
     val message: String? = null,
+
+    // Exact selected-bed inquiries used by Room & Bed Management.
     val bedInquiries: List<BedInquiry> = emptyList(),
     val isLoadingInquiries: Boolean = false,
-    val inquiryError: String? = null
+    val inquiryError: String? = null,
+
+    // Owner-wide inquiries used by Booking Requests.
+    // These are the same Firestore documents as bedInquiries.
+    val ownerBedInquiries: List<BedInquiry> = emptyList(),
+    val isLoadingOwnerInquiries: Boolean = false,
+    val ownerInquiryError: String? = null
 )
 
 class BookingViewModel(
@@ -34,6 +56,7 @@ class BookingViewModel(
 
     private var observationJob: Job? = null
     private var inquiryObservationJob: Job? = null
+    private var ownerInquiryObservationJob: Job? = null
 
     private fun startSubmission() {
         _uiState.value = _uiState.value.copy(
@@ -218,9 +241,97 @@ class BookingViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoadingInquiries = false,
-                    inquiryError = e.message ?: "Unable to load bed inquiries."
+                    inquiryError = e.message
+                        ?: "Unable to load bed inquiries."
                 )
             }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // OWNER: LOAD INQUIRIES FOR ALL BEDS WITH OWNER BOOKINGS
+    // ---------------------------------------------------------
+    //
+    // Each listener uses the same exact propertyId + roomId + bedId
+    // filters as the Room & Bed Management screen.
+    //
+    // No new Firestore collection or duplicate request records.
+    // ---------------------------------------------------------
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeOwnerBedInquiries() {
+        ownerInquiryObservationJob?.cancel()
+
+        ownerInquiryObservationJob = viewModelScope.launch {
+            _uiState
+                .map { state ->
+                    state.bookings
+                        .filter { booking ->
+                            booking.status == BookingStatus.APPROVED.name ||
+                                    booking.status == BookingStatus.COMPLETED.name
+                        }
+                        .map { booking ->
+                            BedInquiryObservationKey(
+                                propertyId = booking.propertyId,
+                                roomId = booking.roomId,
+                                bedId = booking.bedId
+                            )
+                        }
+                        .filter { key ->
+                            key.propertyId.isNotBlank() &&
+                                    key.roomId.isNotBlank() &&
+                                    key.bedId.isNotBlank()
+                        }
+                        .distinct()
+                        .sortedWith(
+                            compareBy<BedInquiryObservationKey> { it.propertyId }
+                                .thenBy { it.roomId }
+                                .thenBy { it.bedId }
+                        )
+                }
+                .distinctUntilChanged()
+                .flatMapLatest { bedKeys ->
+
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingOwnerInquiries = true,
+                        ownerInquiryError = null,
+                        ownerBedInquiries = emptyList()
+                    )
+
+                    if (bedKeys.isEmpty()) {
+                        flowOf(emptyList())
+                    } else {
+                        val inquiryFlows = bedKeys.map { key ->
+                            repository.observeBedInquiries(
+                                propertyId = key.propertyId,
+                                roomId = key.roomId,
+                                bedId = key.bedId
+                            )
+                        }
+
+                        combine(inquiryFlows) { inquiryLists ->
+                            inquiryLists
+                                .flatMap { it }
+                                .distinctBy { it.id }
+                                .sortedByDescending { inquiry ->
+                                    inquiry.createdAt?.toDate()?.time ?: 0L
+                                }
+                        }
+                    }
+                }
+                .catch { exception ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingOwnerInquiries = false,
+                        ownerInquiryError = exception.message
+                            ?: "Unable to load owner inquiries."
+                    )
+                }
+                .collect { inquiries ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingOwnerInquiries = false,
+                        ownerBedInquiries = inquiries,
+                        ownerInquiryError = null
+                    )
+                }
         }
     }
 
@@ -376,13 +487,15 @@ class BookingViewModel(
         _uiState.value = _uiState.value.copy(
             error = null,
             message = null,
-            inquiryError = null
+            inquiryError = null,
+            ownerInquiryError = null
         )
     }
 
     override fun onCleared() {
         observationJob?.cancel()
         inquiryObservationJob?.cancel()
+        ownerInquiryObservationJob?.cancel()
         super.onCleared()
     }
 }
