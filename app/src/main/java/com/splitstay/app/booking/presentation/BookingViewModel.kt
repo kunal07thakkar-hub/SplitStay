@@ -1,8 +1,11 @@
+
 package com.splitstay.app.booking.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.splitstay.app.booking.data.BedInquiry
+import com.splitstay.app.booking.data.BedInquiryStatus
 import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.booking.data.BookingRepository
 import kotlinx.coroutines.Job
@@ -16,7 +19,10 @@ data class BookingUiState(
     val isSubmitting: Boolean = false,
     val bookings: List<Booking> = emptyList(),
     val error: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val bedInquiries: List<BedInquiry> = emptyList(),
+    val isLoadingInquiries: Boolean = false,
+    val inquiryError: String? = null
 )
 
 class BookingViewModel(
@@ -27,6 +33,56 @@ class BookingViewModel(
     val uiState: StateFlow<BookingUiState> = _uiState.asStateFlow()
 
     private var observationJob: Job? = null
+    private var inquiryObservationJob: Job? = null
+
+    private fun startSubmission() {
+        _uiState.value = _uiState.value.copy(
+            isSubmitting = true,
+            error = null,
+            message = null
+        )
+    }
+
+    private fun submissionSuccess(message: String) {
+        _uiState.value = _uiState.value.copy(
+            isSubmitting = false,
+            message = message,
+            error = null
+        )
+    }
+
+    private fun submissionFailure(
+        exception: Exception,
+        fallback: String
+    ) {
+        _uiState.value = _uiState.value.copy(
+            isSubmitting = false,
+            error = exception.message ?: fallback
+        )
+    }
+
+    private fun submit(
+        fallback: String,
+        success: String,
+        action: suspend () -> Unit
+    ) {
+        if (_uiState.value.isSubmitting) return
+
+        viewModelScope.launch {
+            startSubmission()
+
+            try {
+                action()
+                submissionSuccess(success)
+            } catch (e: Exception) {
+                submissionFailure(e, fallback)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // STUDENT: NORMAL BOOKING
+    // ---------------------------------------------------------
 
     fun requestBooking(
         propertyId: String,
@@ -34,67 +90,164 @@ class BookingViewModel(
         bedId: String,
         moveInDate: String
     ) {
-        if (_uiState.value.isSubmitting) return
-
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isSubmitting = true,
-                error = null,
-                message = null
+        submit(
+            fallback = "Unable to submit booking request.",
+            success = "Booking request sent successfully."
+        ) {
+            repository.requestBooking(
+                propertyId = propertyId,
+                roomId = roomId,
+                bedId = bedId,
+                moveInDate = moveInDate
             )
-
-            try {
-                repository.requestBooking(
-                    propertyId = propertyId,
-                    roomId = roomId,
-                    bedId = bedId,
-                    moveInDate = moveInDate
-                )
-
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    message = "Booking request sent successfully."
-                )
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    error = e.message ?: "Unable to submit booking request."
-                )
-            }
         }
     }
+
+    // ---------------------------------------------------------
+    // STUDENT: MOVE-OUT
+    // ---------------------------------------------------------
 
     fun requestMoveOut(
         bookingId: String,
         moveOutDate: String
     ) {
-        if (_uiState.value.isSubmitting) return
+        submit(
+            fallback = "Unable to submit move-out request.",
+            success = "Move-out request sent to the owner."
+        ) {
+            repository.requestMoveOut(
+                bookingId = bookingId,
+                requestedMoveOutDate = moveOutDate
+            )
+        }
+    }
 
-        viewModelScope.launch {
+    // ---------------------------------------------------------
+    // STUDENT: EXTENSION
+    // ---------------------------------------------------------
+
+    fun requestExtension(
+        bookingId: String,
+        additionalDays: Int
+    ) {
+        submit(
+            fallback = "Unable to submit extension request.",
+            success = "Extension request sent to the owner."
+        ) {
+            repository.requestExtension(
+                bookingId = bookingId,
+                additionalDays = additionalDays
+            )
+        }
+    }
+
+    // ---------------------------------------------------------
+    // OWNER: EARLY VACANCY CONFIRMATION
+    // ---------------------------------------------------------
+
+    fun confirmStudentVacated(
+        bookingId: String,
+        actualVacatedDate: String
+    ) {
+        submit(
+            fallback = "Unable to confirm vacancy.",
+            success = "Student vacancy confirmed. The bed will be available from the following day."
+        ) {
+            repository.confirmStudentVacated(
+                bookingId = bookingId,
+                actualVacatedDate = actualVacatedDate
+            )
+        }
+    }
+
+    // ---------------------------------------------------------
+    // STUDENT: OCCUPIED-BED INQUIRY
+    // ---------------------------------------------------------
+
+    fun submitBedInquiry(
+        propertyId: String,
+        roomId: String,
+        bedId: String,
+        requestedMoveInDate: String,
+        message: String
+    ) {
+        submit(
+            fallback = "Unable to submit your inquiry.",
+            success = "Your inquiry has been sent to the owner."
+        ) {
+            repository.submitBedInquiry(
+                propertyId = propertyId,
+                roomId = roomId,
+                bedId = bedId,
+                requestedMoveInDate = requestedMoveInDate,
+                message = message
+            )
+        }
+    }
+
+    // ---------------------------------------------------------
+    // OWNER: LOAD INQUIRIES FOR ONE EXACT BED
+    // ---------------------------------------------------------
+
+    fun observeBedInquiries(
+        propertyId: String,
+        roomId: String,
+        bedId: String
+    ) {
+        inquiryObservationJob?.cancel()
+
+        inquiryObservationJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
-                isSubmitting = true,
-                error = null,
-                message = null
+                isLoadingInquiries = true,
+                inquiryError = null,
+                bedInquiries = emptyList()
             )
 
             try {
-                repository.requestMoveOut(
-                    bookingId = bookingId,
-                    requestedMoveOutDate = moveOutDate
-                )
-
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    message = "Move-out request sent to the owner."
-                )
+                repository.observeBedInquiries(
+                    propertyId = propertyId,
+                    roomId = roomId,
+                    bedId = bedId
+                ).collect { inquiries ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingInquiries = false,
+                        bedInquiries = inquiries,
+                        inquiryError = null
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    error = e.message ?: "Unable to submit move-out request."
+                    isLoadingInquiries = false,
+                    inquiryError = e.message ?: "Unable to load bed inquiries."
                 )
             }
         }
     }
+
+    // ---------------------------------------------------------
+    // OWNER: RESPOND TO AN INQUIRY
+    // ---------------------------------------------------------
+
+    fun updateBedInquiry(
+        inquiryId: String,
+        status: BedInquiryStatus,
+        ownerReply: String
+    ) {
+        submit(
+            fallback = "Unable to update inquiry.",
+            success = "Inquiry updated successfully."
+        ) {
+            repository.updateBedInquiry(
+                inquiryId = inquiryId,
+                status = status,
+                ownerReply = ownerReply
+            )
+        }
+    }
+
+    // ---------------------------------------------------------
+    // STUDENT / OWNER: OBSERVE BOOKINGS
+    // ---------------------------------------------------------
 
     fun observeStudentBookings() {
         observeBookings(isOwner = false)
@@ -136,127 +289,101 @@ class BookingViewModel(
         }
     }
 
+    // ---------------------------------------------------------
+    // OWNER: APPROVE / REJECT BOOKING
+    // ---------------------------------------------------------
+
     fun approveBooking(bookingId: String) {
-        updateBookingDecision(bookingId, approve = true)
+        submit(
+            fallback = "Unable to approve booking.",
+            success = "Booking approved successfully."
+        ) {
+            repository.approveBooking(bookingId)
+        }
     }
 
     fun rejectBooking(bookingId: String) {
-        updateBookingDecision(bookingId, approve = false)
-    }
-
-    private fun updateBookingDecision(
-        bookingId: String,
-        approve: Boolean
-    ) {
-        if (_uiState.value.isSubmitting) return
-
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isSubmitting = true,
-                error = null,
-                message = null
-            )
-
-            try {
-                if (approve) {
-                    repository.approveBooking(bookingId)
-                } else {
-                    repository.rejectBooking(bookingId)
-                }
-
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    message = if (approve) {
-                        "Booking approved successfully."
-                    } else {
-                        "Booking rejected. Bed is available again."
-                    }
-                )
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    error = e.message ?: "Unable to update booking."
-                )
-            }
+        submit(
+            fallback = "Unable to reject booking.",
+            success = "Booking rejected. The bed is available again."
+        ) {
+            repository.rejectBooking(bookingId)
         }
     }
 
+    // ---------------------------------------------------------
+    // OWNER: APPROVE / REJECT MOVE-OUT
+    // ---------------------------------------------------------
+
     fun approveMoveOutRequest(bookingId: String) {
-        updateMoveOutDecision(bookingId, approve = true)
+        submit(
+            fallback = "Unable to approve move-out request.",
+            success = "Move-out request approved. Expected availability has been updated."
+        ) {
+            repository.approveMoveOutRequest(bookingId)
+        }
     }
 
     fun rejectMoveOutRequest(bookingId: String) {
-        updateMoveOutDecision(bookingId, approve = false)
-    }
-
-    private fun updateMoveOutDecision(
-        bookingId: String,
-        approve: Boolean
-    ) {
-        if (_uiState.value.isSubmitting) return
-
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isSubmitting = true,
-                error = null,
-                message = null
-            )
-
-            try {
-                if (approve) {
-                    repository.approveMoveOutRequest(bookingId)
-                } else {
-                    repository.rejectMoveOutRequest(bookingId)
-                }
-
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    message = if (approve) {
-                        "Move-out request approved."
-                    } else {
-                        "Move-out request rejected. The booking remains active."
-                    }
-                )
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    error = e.message ?: "Unable to update move-out request."
-                )
-            }
+        submit(
+            fallback = "Unable to reject move-out request.",
+            success = "Move-out request rejected. The booking remains active."
+        ) {
+            repository.rejectMoveOutRequest(bookingId)
         }
     }
+
+    // ---------------------------------------------------------
+    // OWNER: APPROVE / REJECT EXTENSION
+    // ---------------------------------------------------------
+
+    fun approveExtensionRequest(bookingId: String) {
+        submit(
+            fallback = "Unable to approve extension request.",
+            success = "Extension approved. Expected bed availability has been updated."
+        ) {
+            repository.approveExtensionRequest(bookingId)
+        }
+    }
+
+    fun rejectExtensionRequest(bookingId: String) {
+        submit(
+            fallback = "Unable to reject extension request.",
+            success = "Extension request rejected. The previous approved move-out date remains unchanged."
+        ) {
+            repository.rejectExtensionRequest(bookingId)
+        }
+    }
+
+    // ---------------------------------------------------------
+    // STUDENT: CANCEL PENDING BOOKING
+    // ---------------------------------------------------------
 
     fun cancelBooking(bookingId: String) {
-        if (_uiState.value.isSubmitting) return
-
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isSubmitting = true,
-                error = null,
-                message = null
-            )
-
-            try {
-                repository.cancelBooking(bookingId)
-
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    message = "Booking cancelled. Bed is available again."
-                )
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    error = e.message ?: "Unable to cancel booking."
-                )
-            }
+        submit(
+            fallback = "Unable to cancel booking.",
+            success = "Booking cancelled. The bed is available again."
+        ) {
+            repository.cancelBooking(bookingId)
         }
     }
+
+    // ---------------------------------------------------------
+    // CLEAR UI MESSAGES
+    // ---------------------------------------------------------
 
     fun clearMessages() {
         _uiState.value = _uiState.value.copy(
             error = null,
-            message = null
+            message = null,
+            inquiryError = null
         )
+    }
+
+    override fun onCleared() {
+        observationJob?.cancel()
+        inquiryObservationJob?.cancel()
+        super.onCleared()
     }
 }
 

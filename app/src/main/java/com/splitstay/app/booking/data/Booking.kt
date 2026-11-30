@@ -6,10 +6,18 @@ enum class BookingStatus {
     PENDING,
     APPROVED,
     REJECTED,
-    CANCELLED
+    CANCELLED,
+    COMPLETED
 }
 
 enum class MoveOutRequestStatus {
+    NONE,
+    PENDING,
+    APPROVED,
+    REJECTED
+}
+
+enum class ExtensionRequestStatus {
     NONE,
     PENDING,
     APPROVED,
@@ -30,12 +38,30 @@ data class Booking(
     val bedId: String = "",
     val bedNumber: String = "",
     val monthlyRent: Double = 0.0,
+
     val status: String = BookingStatus.PENDING.name,
     val moveInDate: String = "",
+
+    // Original move-out request
     val requestedMoveOutDate: String = "",
     val moveOutRequestStatus: String = MoveOutRequestStatus.NONE.name,
     val moveOutRequestedAt: Timestamp? = null,
     val approvedMoveOutDate: String = "",
+
+    // Extension request — separate from the original move-out request
+    val requestedExtensionMoveOutDate: String = "",
+    val requestedExtensionDays: Int = 0,
+    val extensionRequestStatus: String = ExtensionRequestStatus.NONE.name,
+    val extensionRequestedAt: Timestamp? = null,
+    val extensionApprovedAt: Timestamp? = null,
+
+    // Early vacancy confirmation by owner
+    val actualVacatedDate: String = "",
+    val earlyVacancyConfirmedAt: Timestamp? = null,
+
+    // Date on which the bed should become available
+    val bedAvailableFrom: String = "",
+
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )

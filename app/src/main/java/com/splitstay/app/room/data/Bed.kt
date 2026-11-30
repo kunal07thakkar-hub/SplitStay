@@ -1,4 +1,3 @@
-
 package com.splitstay.app.room.data
 
 enum class BedStatus {
@@ -13,7 +12,14 @@ data class Bed(
     val ownerUid: String = "",
     val bedNumber: String = "",
     val status: String = BedStatus.AVAILABLE.name,
-    val monthlyRent: Double = 0.0
+    val monthlyRent: Double = 0.0,
+
+    // Public availability information for students browsing beds
+    val expectedAvailableDate: String = "",
+
+    // Active booking reference
+    val activeBookingId: String = "",
+    val lockedByStudentId: String = ""
 )
 
 data class BedDraft(
