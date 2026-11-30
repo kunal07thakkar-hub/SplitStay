@@ -243,6 +243,9 @@ class BookingRepository(
                 "monthlyRent" to (bed.getDouble("monthlyRent") ?: 0.0),
                 "status" to BookingStatus.PENDING.name,
                 "moveInDate" to selectedMoveInDate.toString(),
+                "requestedMoveOutDate" to "",
+                "moveOutRequestStatus" to MoveOutRequestStatus.NONE.name,
+                "approvedMoveOutDate" to "",
                 "createdAt" to now,
                 "updatedAt" to now
             )
