@@ -124,6 +124,20 @@ class ReservationViewModel(
         }
     }
 
+    fun updatePendingReservation(
+        reservationId: String,
+        moveInDate: String,
+        stayDurationMonths: Int
+    ) {
+        execute("Pending reservation updated.") {
+            repository.updatePendingReservation(
+                reservationId = reservationId,
+                moveInDate = moveInDate,
+                stayDurationMonths = stayDurationMonths
+            )
+        }
+    }
+
     fun confirm(id: String) {
         execute("Reservation confirmed. The dates are now protected.") {
             repository.confirmReservation(id)
@@ -175,6 +189,26 @@ class ReservationViewModel(
                 requestedCheckoutDate = requestedCheckoutDate,
                 additionalRent = additionalRent
             )
+        }
+    }
+
+    fun updatePendingExtension(
+        extensionId: String,
+        requestedCheckoutDate: String,
+        additionalRent: Double
+    ) {
+        execute("Pending extension request updated.") {
+            repository.updatePendingExtension(
+                extensionId = extensionId,
+                requestedCheckoutDate = requestedCheckoutDate,
+                additionalRent = additionalRent
+            )
+        }
+    }
+
+    fun cancelPendingExtension(extensionId: String) {
+        execute("Pending extension request cancelled.") {
+            repository.cancelPendingExtension(extensionId)
         }
     }
 

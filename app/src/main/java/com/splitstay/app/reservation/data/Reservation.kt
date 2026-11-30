@@ -1,3 +1,4 @@
+
 package com.splitstay.app.reservation.data
 
 import com.google.firebase.Timestamp
@@ -12,7 +13,18 @@ enum class ReservationStatus {
 enum class StayExtensionStatus {
     PENDING,
     APPROVED,
-    REJECTED
+    REJECTED,
+    CANCELLED
+}
+
+/**
+ * Settlement policy remains UNCONFIGURED until the owner selects
+ * a policy in the rent and settlement phase.
+ */
+enum class RentSettlementPolicy {
+    UNCONFIGURED,
+    FULL_NOTICE_PERIOD,
+    PRORATED
 }
 
 data class StaySettings(
@@ -25,10 +37,14 @@ data class StaySettings(
 
 data class Reservation(
     val id: String = "",
+
+    // Student details
     val studentId: String = "",
     val studentName: String = "",
     val studentEmail: String = "",
     val studentPhone: String = "",
+
+    // Owner and property details
     val ownerId: String = "",
     val propertyId: String = "",
     val propertyName: String = "",
@@ -36,11 +52,29 @@ data class Reservation(
     val roomNumber: String = "",
     val bedId: String = "",
     val bedNumber: String = "",
+
+    // Booking and rent snapshot
     val monthlyRent: Double = 0.0,
     val moveInDate: String = "",
     val plannedCheckoutDate: String = "",
     val stayDurationMonths: Int = 1,
     val status: String = ReservationStatus.PENDING.name,
+
+    // Actual occupancy dates
+    // Empty means the actual event has not been recorded.
+    val actualMoveInDate: String = "",
+    val actualCheckoutDate: String = "",
+
+    // Notice tracking
+    val noticeGivenDate: String = "",
+    val noticePeriodDaysSnapshot: Int = 0,
+
+    // Financial snapshots at confirmation time
+    val securityDepositSnapshot: Double = 0.0,
+    val rentSettlementPolicySnapshot: String =
+        RentSettlementPolicy.UNCONFIGURED.name,
+
+    // Audit timestamps
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )

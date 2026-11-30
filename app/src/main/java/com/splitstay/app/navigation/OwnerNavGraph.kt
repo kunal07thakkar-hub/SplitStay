@@ -14,10 +14,6 @@ import com.splitstay.app.owner.presentation.OwnerAddPropertyScreen
 import com.splitstay.app.owner.presentation.OwnerDashboardScreen
 import com.splitstay.app.owner.presentation.OwnerMyPropertiesScreen
 import com.splitstay.app.property.presentation.PropertyViewModel
-import com.splitstay.app.reservation.presentation.OwnerReservationsScreen
-import com.splitstay.app.reservation.presentation.OwnerStayExtensionsScreen
-import com.splitstay.app.reservation.presentation.ReservationViewModel
-import com.splitstay.app.reservation.presentation.StaySettingsScreen
 import com.splitstay.app.room.presentation.OwnerRoomBedManagementScreen
 import com.splitstay.app.room.presentation.RoomBedViewModel
 
@@ -26,8 +22,7 @@ fun NavGraphBuilder.ownerNavGraph(
     authViewModel: AuthViewModel,
     propertyViewModel: PropertyViewModel,
     roomBedViewModel: RoomBedViewModel,
-    bookingViewModel: BookingViewModel,
-    reservationViewModel: ReservationViewModel
+    bookingViewModel: BookingViewModel
 ) {
     navigation<OwnerGraph>(startDestination = OwnerHome) {
 
@@ -59,13 +54,7 @@ fun NavGraphBuilder.ownerNavGraph(
                     navController.navigate(OwnerRoomBedManagement)
                 },
                 onEarningsClick = {},
-                onProfileClick = {},
-                onStaySettingsClick = {
-                    navController.navigate(OwnerStaySettings)
-                },
-                onReservationsClick = {
-                    navController.navigate(OwnerReservations)
-                }
+                onProfileClick = {}
             )
         }
 
@@ -132,34 +121,6 @@ fun NavGraphBuilder.ownerNavGraph(
         composable<OwnerBookingRequests> {
             OwnerBookingRequestsScreen(
                 viewModel = bookingViewModel,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable<OwnerStaySettings> {
-            val properties by propertyViewModel.properties.collectAsState()
-
-            LaunchedEffect(Unit) {
-                propertyViewModel.observeProperties()
-            }
-
-            StaySettingsScreen(
-                properties = properties,
-                viewModel = reservationViewModel,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable<OwnerReservations> {
-            OwnerReservationsScreen(
-                viewModel = reservationViewModel,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable<OwnerStayExtensions> {
-            OwnerStayExtensionsScreen(
-                viewModel = reservationViewModel,
                 onBack = { navController.popBackStack() }
             )
         }

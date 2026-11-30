@@ -1,4 +1,3 @@
-
 package com.splitstay.app.student.presentation
 
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +50,6 @@ fun StudentBedsScreen(
     onBack: () -> Unit,
     isSubmittingBooking: Boolean,
     bookingMessage: String?,
-    onFutureReservation: (Bed) -> Unit,
     bookingError: String?,
     onRequestBooking: (String) -> Unit,
     onClearBookingMessages: () -> Unit
@@ -230,9 +228,6 @@ fun StudentBedsScreen(
                                 onRequestBooking = {
                                     onClearBookingMessages()
                                     selectedBed = bed
-                                },
-                                onFutureReservation = {
-                                    onFutureReservation(bed)
                                 }
                             )
                         }
@@ -247,8 +242,7 @@ fun StudentBedsScreen(
 private fun BedResultCard(
     bed: Bed,
     enabled: Boolean,
-    onRequestBooking: () -> Unit,
-    onFutureReservation: () -> Unit
+    onRequestBooking: () -> Unit
 ) {
     val status = bed.status.uppercase(Locale.ROOT)
 
@@ -331,13 +325,6 @@ private fun BedResultCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Request Booking")
-                }
-                OutlinedButton(
-                    onClick = onFutureReservation,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Request Future Reservation")
                 }
             }
         }

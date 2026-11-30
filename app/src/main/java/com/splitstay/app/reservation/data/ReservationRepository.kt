@@ -1,3 +1,4 @@
+
 package com.splitstay.app.reservation.data
 
 import com.google.firebase.Timestamp
@@ -83,8 +84,7 @@ class ReservationRepository(
             "The property's stay settings are invalid."
         }
 
-        val offered = settings.offeredDurationsMonths
-            .distinct()
+        val offered = settings.offeredDurationsMonths.distinct()
 
         require(
             offered.isNotEmpty() &&
@@ -123,11 +123,10 @@ class ReservationRepository(
         .document(bedId)
 
     /**
-     * Reads both new schedule entries and old entries that still
-     * contain blockedUntilDate.
+     * Reads existing schedule entries.
      *
-     * The old blockedUntilDate is deliberately ignored. The checkout
-     * date remains occupied, with availability starting the next day.
+     * Checkout is occupied. Availability starts the following day.
+     * Legacy blockedUntilDate values are intentionally ignored.
      */
     private fun readScheduleRanges(
         scheduleExists: Boolean,
@@ -189,6 +188,9 @@ class ReservationRepository(
         }
     }
 
+    /**
+     * Dates are inclusive: move-in and checkout are both occupied.
+     */
     private fun hasDateConflict(
         requestedMoveIn: LocalDate,
         requestedCheckout: LocalDate,
@@ -204,7 +206,6 @@ class ReservationRepository(
             "Existing checkout date"
         )
 
-        // Both move-in and checkout dates are occupied.
         return !requestedMoveIn.isAfter(existingCheckout) &&
                 !requestedCheckout.isBefore(existingMoveIn)
     }
@@ -477,6 +478,95 @@ class ReservationRepository(
     }
 
     // ---------------------------------------------------------
+    // EDIT PENDING RESERVATION
+    // ---------------------------------------------------------
+
+    suspend fun updatePendingReservation(
+        reservationId: String,
+        moveInDate: String,
+        stayDurationMonths: Int
+    ) {
+        requireStudent()
+
+        require(reservationId.isNotBlank()) {
+            "A valid reservation is required."
+        }
+
+        val moveIn = parseDate(moveInDate, "Move-in date")
+
+        require(!moveIn.isBefore(LocalDate.now())) {
+            "Move-in date cannot be in the past."
+        }
+
+        require(stayDurationMonths in 1..24) {
+            "Stay duration must be between 1 and 24 months."
+        }
+
+        val checkout = moveIn.plusMonths(
+            stayDurationMonths.toLong()
+        )
+
+        require(checkout.isAfter(moveIn)) {
+            "Checkout date must be after move-in."
+        }
+
+        val currentUid = uid()
+
+        val reservationRef = firestore.collection("reservations")
+            .document(reservationId)
+
+        firestore.runTransaction { transaction ->
+            val document = transaction.get(reservationRef)
+
+            check(document.exists()) {
+                "Reservation request not found."
+            }
+
+            val reservation = document.toObject(
+                Reservation::class.java
+            ) ?: throw IllegalStateException(
+                "Reservation data is invalid."
+            )
+
+            check(
+                reservation.studentId == currentUid &&
+                        reservation.status == ReservationStatus.PENDING.name
+            ) {
+                "Only your pending reservation can be edited."
+            }
+
+            val settingsRef = firestore.collection("staySettings")
+                .document(reservation.propertyId)
+
+            val settingsDocument = transaction.get(settingsRef)
+
+            val settings = if (settingsDocument.exists()) {
+                settingsDocument.toObject(StaySettings::class.java)
+                    ?.copy(propertyId = reservation.propertyId)
+                    ?: throw IllegalStateException(
+                        "Stay settings are invalid."
+                    )
+            } else {
+                defaultStaySettings(reservation.propertyId)
+            }
+
+            validateStayDuration(stayDurationMonths, settings)
+
+            transaction.update(
+                reservationRef,
+                mapOf(
+                    "moveInDate" to moveIn.toString(),
+                    "plannedCheckoutDate" to checkout.toString(),
+                    "stayDurationMonths" to stayDurationMonths,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+
+            null
+        }.await()
+    }
+
+    // ---------------------------------------------------------
     // CONFIRM RESERVATION
     // ---------------------------------------------------------
 
@@ -609,8 +699,7 @@ class ReservationRepository(
                 mapOf(
                     "reservationId" to range.reservationId,
                     "moveInDate" to range.moveInDate,
-                    "plannedCheckoutDate" to
-                            range.plannedCheckoutDate
+                    "plannedCheckoutDate" to range.plannedCheckoutDate
                 )
             }
 
@@ -713,7 +802,7 @@ class ReservationRepository(
     }
 
     // ---------------------------------------------------------
-    // STAY EXTENSION REQUESTS
+    // CREATE STAY EXTENSION REQUEST
     // ---------------------------------------------------------
 
     suspend fun createExtensionRequest(
@@ -783,6 +872,10 @@ class ReservationRepository(
         extensionRef.set(extension).await()
     }
 
+    // ---------------------------------------------------------
+    // EXTENSION OBSERVATION
+    // ---------------------------------------------------------
+
     fun observeStudentExtensions(
         onChange: (List<StayExtension>) -> Unit,
         onError: (String) -> Unit
@@ -833,11 +926,150 @@ class ReservationRepository(
             }
     }
 
+    // ---------------------------------------------------------
+    // EDIT PENDING EXTENSION
+    // ---------------------------------------------------------
+
+    suspend fun updatePendingExtension(
+        extensionId: String,
+        requestedCheckoutDate: String,
+        additionalRent: Double
+    ) {
+        requireStudent()
+
+        require(extensionId.isNotBlank()) {
+            "A valid extension request is required."
+        }
+
+        require(additionalRent >= 0.0) {
+            "Additional rent cannot be negative."
+        }
+
+        val requestedCheckout = parseDate(
+            requestedCheckoutDate,
+            "Requested checkout date"
+        )
+
+        val currentUid = uid()
+
+        val extensionRef = firestore.collection("stayExtensions")
+            .document(extensionId)
+
+        firestore.runTransaction { transaction ->
+            val extensionDocument = transaction.get(extensionRef)
+
+            check(extensionDocument.exists()) {
+                "Extension request not found."
+            }
+
+            val extension = extensionDocument.toObject(
+                StayExtension::class.java
+            ) ?: throw IllegalStateException(
+                "Extension request is invalid."
+            )
+
+            check(
+                extension.studentId == currentUid &&
+                        extension.status == StayExtensionStatus.PENDING.name
+            ) {
+                "Only your pending extension request can be edited."
+            }
+
+            val reservationRef = firestore.collection("reservations")
+                .document(extension.reservationId)
+
+            val reservationDocument = transaction.get(reservationRef)
+
+            val reservation = reservationDocument.toObject(
+                Reservation::class.java
+            ) ?: throw IllegalStateException(
+                "Original reservation not found."
+            )
+
+            check(
+                reservation.studentId == currentUid &&
+                        reservation.status == ReservationStatus.CONFIRMED.name &&
+                        reservation.plannedCheckoutDate ==
+                        extension.currentCheckoutDate
+            ) {
+                "The original confirmed stay has changed."
+            }
+
+            val currentCheckout = parseDate(
+                reservation.plannedCheckoutDate,
+                "Current checkout date"
+            )
+
+            require(requestedCheckout.isAfter(currentCheckout)) {
+                "Requested checkout must be later than the current checkout."
+            }
+
+            transaction.update(
+                extensionRef,
+                mapOf(
+                    "requestedCheckoutDate" to requestedCheckout.toString(),
+                    "additionalRent" to additionalRent,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+
+            null
+        }.await()
+    }
+
+    // ---------------------------------------------------------
+    // CANCEL PENDING EXTENSION
+    // ---------------------------------------------------------
+
+    suspend fun cancelPendingExtension(extensionId: String) {
+        requireStudent()
+
+        require(extensionId.isNotBlank()) {
+            "A valid extension request is required."
+        }
+
+        val currentUid = uid()
+
+        val extensionRef = firestore.collection("stayExtensions")
+            .document(extensionId)
+
+        firestore.runTransaction { transaction ->
+            val document = transaction.get(extensionRef)
+
+            check(
+                document.exists() &&
+                        document.getString("studentId") == currentUid &&
+                        document.getString("status") ==
+                        StayExtensionStatus.PENDING.name
+            ) {
+                "Only your pending extension request can be cancelled."
+            }
+
+            transaction.update(
+                extensionRef,
+                mapOf(
+                    "status" to StayExtensionStatus.CANCELLED.name,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+
+            null
+        }.await()
+    }
+
+    // ---------------------------------------------------------
+    // OWNER APPROVES OR REJECTS EXTENSION
+    // ---------------------------------------------------------
+
     suspend fun decideExtension(
         extensionId: String,
         approve: Boolean
     ) {
         requireOwner()
+
+        require(extensionId.isNotBlank()) {
+            "A valid extension request is required."
+        }
 
         val currentUid = uid()
 
@@ -946,31 +1178,15 @@ class ReservationRepository(
                     "The requested checkout date is invalid."
                 }
 
+                // Check the complete stay period, from original move-in
+                // through the requested new checkout date.
                 val conflict = ranges.any { range ->
-                    if (range.reservationId == extension.reservationId) {
-                        false
-                    } else {
-                        hasDateConflict(
-                            requestedMoveIn = newCheckout,
-                            requestedCheckout = newCheckout,
-                            existing = range
-                        ) ||
-                                (
-                                        parseDate(
-                                            range.moveInDate,
-                                            "Existing move-in date"
-                                        ).isAfter(
-                                            parseDate(
-                                                extension.currentCheckoutDate,
-                                                "Current checkout date"
-                                            )
-                                        ) &&
-                                                !parseDate(
-                                                    range.moveInDate,
-                                                    "Existing move-in date"
-                                                ).isAfter(newCheckout)
-                                        )
-                    }
+                    range.reservationId != extension.reservationId &&
+                            hasDateConflict(
+                                requestedMoveIn = moveIn,
+                                requestedCheckout = newCheckout,
+                                existing = range
+                            )
                 }
 
                 check(!conflict) {

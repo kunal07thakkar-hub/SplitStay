@@ -1,3 +1,4 @@
+
 package com.splitstay.app.reservation.presentation
 
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +32,7 @@ import com.splitstay.app.reservation.data.StayExtension
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentStayExtensionScreen(
     reservation: Reservation,
@@ -169,6 +172,7 @@ fun StudentStayExtensionScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentStayExtensionsScreen(
     viewModel: ReservationViewModel,
@@ -223,6 +227,7 @@ fun StudentStayExtensionsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerStayExtensionsScreen(
     viewModel: ReservationViewModel,

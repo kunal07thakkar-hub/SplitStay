@@ -12,12 +12,6 @@ import com.splitstay.app.auth.presentation.AuthViewModel
 import com.splitstay.app.booking.presentation.BookingViewModel
 import com.splitstay.app.booking.presentation.StudentBookingsScreen
 import com.splitstay.app.property.presentation.PropertyViewModel
-import com.splitstay.app.reservation.data.ReservationRequest
-import com.splitstay.app.reservation.presentation.ReservationViewModel
-import com.splitstay.app.reservation.presentation.StudentReservationRequestScreen
-import com.splitstay.app.reservation.presentation.StudentReservationsScreen
-import com.splitstay.app.reservation.presentation.StudentStayExtensionScreen
-import com.splitstay.app.reservation.presentation.StudentStayExtensionsScreen
 import com.splitstay.app.room.presentation.RoomBedViewModel
 import com.splitstay.app.student.presentation.StudentDashboardScreen
 import com.splitstay.app.student.presentation.StudentExploreScreen
@@ -30,8 +24,7 @@ fun NavGraphBuilder.studentNavGraph(
     authViewModel: AuthViewModel,
     propertyViewModel: PropertyViewModel,
     roomBedViewModel: RoomBedViewModel,
-    bookingViewModel: BookingViewModel,
-    reservationViewModel: ReservationViewModel
+    bookingViewModel: BookingViewModel
 ) {
     navigation<StudentGraph>(startDestination = StudentHome) {
 
@@ -61,45 +54,6 @@ fun NavGraphBuilder.studentNavGraph(
                 viewModel = bookingViewModel,
                 onBack = { navController.popBackStack() }
             )
-        }
-
-        composable<StudentReservations> {
-            StudentReservationsScreen(
-                viewModel = reservationViewModel,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable<StudentStayExtensions> {
-            StudentStayExtensionsScreen(
-                viewModel = reservationViewModel,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable<StudentStayExtensionRoute> { entry ->
-            val route = entry.toRoute<StudentStayExtensionRoute>()
-            val state by reservationViewModel.uiState.collectAsState()
-
-            LaunchedEffect(Unit) {
-                reservationViewModel.observeStudentReservations()
-            }
-
-            val reservation = state.reservations.firstOrNull {
-                it.id == route.reservationId
-            }
-
-            if (reservation != null) {
-                StudentStayExtensionScreen(
-                    reservation = reservation,
-                    viewModel = reservationViewModel,
-                    onBack = { navController.popBackStack() }
-                )
-            } else {
-                androidx.compose.material3.Text(
-                    "Loading reservation details. Please go back and try again."
-                )
-            }
         }
 
         composable<StudentExplore> {
@@ -181,17 +135,12 @@ fun NavGraphBuilder.studentNavGraph(
             val route = entry.toRoute<StudentBeds>()
             val rooms by roomBedViewModel.studentRooms.collectAsState()
             val beds by roomBedViewModel.studentBeds.collectAsState()
-            val properties by propertyViewModel.studentProperties.collectAsState()
             val isLoading by roomBedViewModel.isStudentLoading.collectAsState()
             val errorMessage by roomBedViewModel.studentError.collectAsState()
             val bookingState by bookingViewModel.uiState.collectAsState()
 
             val selectedRoom = rooms.firstOrNull {
                 it.id == route.roomId
-            }
-
-            val selectedProperty = properties.firstOrNull {
-                it.id == route.propertyId
             }
 
             LaunchedEffect(route.propertyId, route.roomId) {
@@ -227,66 +176,8 @@ fun NavGraphBuilder.studentNavGraph(
                 },
                 onClearBookingMessages = {
                     bookingViewModel.clearMessages()
-                },
-                onFutureReservation = { bed ->
-                    navController.navigate(
-                        StudentReservationRequestRoute(
-                            propertyId = route.propertyId,
-                            roomId = route.roomId,
-                            bedId = bed.id
-                        )
-                    )
                 }
             )
-        }
-
-        composable<StudentReservationRequestRoute> { entry ->
-            val route = entry.toRoute<StudentReservationRequestRoute>()
-            val properties by propertyViewModel.studentProperties.collectAsState()
-            val rooms by roomBedViewModel.studentRooms.collectAsState()
-            val beds by roomBedViewModel.studentBeds.collectAsState()
-
-            val property = properties.firstOrNull {
-                it.id == route.propertyId
-            }
-
-            val room = rooms.firstOrNull {
-                it.id == route.roomId
-            }
-
-            val bed = beds.firstOrNull {
-                it.id == route.bedId
-            }
-
-            LaunchedEffect(route.propertyId, route.roomId) {
-                roomBedViewModel.observeStudentRooms(route.propertyId)
-                roomBedViewModel.observeStudentBeds(
-                    route.propertyId,
-                    route.roomId
-                )
-            }
-
-            if (property != null && room != null && bed != null) {
-                StudentReservationRequestScreen(
-                    request = ReservationRequest(
-                        propertyId = property.id,
-                        propertyName = property.propertyName,
-                        roomId = room.id,
-                        roomNumber = room.roomNumber,
-                        bedId = bed.id,
-                        bedNumber = bed.bedNumber,
-                        monthlyRent = bed.monthlyRent,
-                        moveInDate = "",
-                        stayDurationMonths = 1
-                    ),
-                    viewModel = reservationViewModel,
-                    onBack = { navController.popBackStack() }
-                )
-            } else {
-                androidx.compose.material3.Text(
-                    "Loading bed details. Please go back and try again."
-                )
-            }
         }
     }
 }
