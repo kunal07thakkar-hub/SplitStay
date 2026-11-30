@@ -48,7 +48,7 @@ data class Booking(
     val moveOutRequestedAt: Timestamp? = null,
     val approvedMoveOutDate: String = "",
 
-    // Extension request — separate from the original move-out request
+    // Extension request
     val requestedExtensionMoveOutDate: String = "",
     val requestedExtensionDays: Int = 0,
     val extensionRequestStatus: String = ExtensionRequestStatus.NONE.name,
@@ -59,8 +59,9 @@ data class Booking(
     val actualVacatedDate: String = "",
     val earlyVacancyConfirmedAt: Timestamp? = null,
 
-    // Date on which the bed should become available
+    // Date and timestamp when the bed becomes available
     val bedAvailableFrom: String = "",
+    val bedAvailableAt: Timestamp? = null,
 
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null

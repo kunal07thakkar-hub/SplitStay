@@ -16,9 +16,6 @@ class RoomBedRepository(
     private val firestore: FirebaseFirestore,
     private val auth: FirebaseAuth
 ) {
-    private fun currentUid(): String =
-        auth.currentUser?.uid
-            ?: throw IllegalStateException("Please sign in again.")
 
     private suspend fun verifyOwner(propertyId: String): String {
         val user = auth.currentUser
@@ -31,6 +28,7 @@ class RoomBedRepository(
         }
 
         val uid = user.uid
+
         val profile = firestore.collection("users")
             .document(uid)
             .get()
@@ -39,7 +37,9 @@ class RoomBedRepository(
         if (profile.getString("role") != "OWNER" ||
             profile.getString("accountStatus") != "APPROVED"
         ) {
-            throw IllegalStateException("Only approved owners can manage rooms.")
+            throw IllegalStateException(
+                "Only approved owners can manage rooms."
+            )
         }
 
         val property = firestore.collection("properties")
@@ -47,8 +47,12 @@ class RoomBedRepository(
             .get()
             .await()
 
-        if (property.getString("ownerUid") != uid) {
-            throw IllegalStateException("You do not own this property.")
+        if (!property.exists() ||
+            property.getString("ownerUid") != uid
+        ) {
+            throw IllegalStateException(
+                "You do not own this property."
+            )
         }
 
         return uid
@@ -66,6 +70,7 @@ class RoomBedRepository(
         }
 
         val uid = user.uid
+
         val profile = firestore.collection("users")
             .document(uid)
             .get()
@@ -100,51 +105,60 @@ class RoomBedRepository(
             .document(propertyId)
             .collection("rooms")
 
-    private fun bedsCollection(propertyId: String, roomId: String) =
+    private fun bedsCollection(
+        propertyId: String,
+        roomId: String
+    ) =
         roomsCollection(propertyId)
             .document(roomId)
             .collection("beds")
 
     /*
-     * Lazy availability release.
+     * LAZY BED RELEASE
      *
-     * A bed becomes available on the day after the approved/actual
-     * move-out date. This check runs when a bed list is opened.
+     * The bed becomes available on the day after the approved
+     * or confirmed move-out date.
      *
-     * It uses the activeBookingId on the bed and verifies the matching
-     * booking inside a transaction before releasing anything.
+     * This runs when the owner or student opens the relevant
+     * bed list. No scheduled Cloud Function is required.
+     *
+     * Both the booking and bed availability timestamps are checked.
      */
+
     private suspend fun releaseDueBeds(
         propertyId: String,
-        roomId: String
+        roomId: String,
+        ownerUid: String
     ) {
-        val today = LocalDate.now()
+        val now = Timestamp.now()
 
         val beds = bedsCollection(propertyId, roomId)
+            .whereEqualTo("ownerUid", ownerUid)
             .whereEqualTo("status", BedStatus.OCCUPIED.name)
             .get()
             .await()
 
         for (bedDocument in beds.documents) {
+            val expectedAvailableAt =
+                bedDocument.getTimestamp("expectedAvailableAt")
+
             val expectedAvailableDate =
                 bedDocument.getString("expectedAvailableDate").orEmpty()
 
+            if (expectedAvailableAt == null) continue
+            if (expectedAvailableAt > now) continue
             if (expectedAvailableDate.isBlank()) continue
-
-            val dueDate = runCatching {
-                LocalDate.parse(expectedAvailableDate)
-            }.getOrNull() ?: continue
-
-            if (dueDate.isAfter(today)) continue
 
             val bedRef = bedDocument.reference
 
             runCatching {
                 firestore.runTransaction { transaction ->
+
                     val currentBed = transaction.get(bedRef)
 
                     if (!currentBed.exists() ||
-                        currentBed.getString("status") != BedStatus.OCCUPIED.name
+                        currentBed.getString("status") !=
+                        BedStatus.OCCUPIED.name
                     ) {
                         return@runTransaction false
                     }
@@ -156,14 +170,17 @@ class RoomBedRepository(
                         return@runTransaction false
                     }
 
+                    val currentExpectedAt =
+                        currentBed.getTimestamp("expectedAvailableAt")
+                            ?: return@runTransaction false
+
                     val currentExpectedDate =
-                        currentBed.getString("expectedAvailableDate").orEmpty()
+                        currentBed.getString("expectedAvailableDate")
+                            .orEmpty()
 
-                    val currentDueDate = runCatching {
-                        LocalDate.parse(currentExpectedDate)
-                    }.getOrNull() ?: return@runTransaction false
-
-                    if (currentDueDate.isAfter(today)) {
+                    if (currentExpectedAt > Timestamp.now() ||
+                        currentExpectedDate.isBlank()
+                    ) {
                         return@runTransaction false
                     }
 
@@ -179,28 +196,37 @@ class RoomBedRepository(
                     val bookingStatus =
                         booking.getString("status").orEmpty()
 
-                    val eligibleBooking =
-                        bookingStatus == "APPROVED" ||
-                                bookingStatus == "COMPLETED"
+                    val bookingAvailableAt =
+                        booking.getTimestamp("bedAvailableAt")
+                            ?: return@runTransaction false
 
                     val bookingAvailableDate =
                         booking.getString("bedAvailableFrom").orEmpty()
 
-                    val bookingDueDate = runCatching {
-                        LocalDate.parse(bookingAvailableDate)
-                    }.getOrNull()
+                    val eligibleBooking =
+                        bookingStatus == "APPROVED" ||
+                                bookingStatus == "COMPLETED"
 
                     if (!eligibleBooking ||
-                        bookingDueDate == null ||
-                        bookingDueDate.isAfter(today) ||
+                        bookingAvailableAt > Timestamp.now() ||
+                        bookingAvailableDate.isBlank() ||
+                        bookingAvailableAt != currentExpectedAt ||
                         booking.getString("propertyId") != propertyId ||
                         booking.getString("roomId") != roomId ||
-                        booking.getString("bedId") != bedDocument.id
+                        booking.getString("bedId") != bedDocument.id ||
+                        booking.getString("ownerId") != ownerUid
                     ) {
                         return@runTransaction false
                     }
 
-                    val now = Timestamp.now()
+                    val bookingStudentId =
+                        booking.getString("studentId").orEmpty()
+
+                    if (bookingStudentId.isBlank()) {
+                        return@runTransaction false
+                    }
+
+                    val completedAt = Timestamp.now()
 
                     transaction.update(
                         bedRef,
@@ -209,7 +235,8 @@ class RoomBedRepository(
                             "activeBookingId" to FieldValue.delete(),
                             "lockedByStudentId" to FieldValue.delete(),
                             "expectedAvailableDate" to "",
-                            "updatedAt" to now
+                            "expectedAvailableAt" to null,
+                            "updatedAt" to completedAt
                         )
                     )
 
@@ -218,7 +245,7 @@ class RoomBedRepository(
                             bookingRef,
                             mapOf(
                                 "status" to "COMPLETED",
-                                "updatedAt" to now
+                                "updatedAt" to completedAt
                             )
                         )
                     }
@@ -229,57 +256,75 @@ class RoomBedRepository(
         }
     }
 
-    private fun mapBed(doc: com.google.firebase.firestore.DocumentSnapshot): Bed =
+    private fun mapRoom(
+        doc: com.google.firebase.firestore.DocumentSnapshot
+    ): Room =
+        Room(
+            id = doc.id,
+            ownerUid = doc.getString("ownerUid").orEmpty(),
+            roomNumber = doc.getString("roomNumber").orEmpty(),
+            floor = doc.getString("floor").orEmpty(),
+            roomType = doc.getString("roomType").orEmpty(),
+            capacity = (doc.getLong("capacity") ?: 1L).toInt(),
+            description = doc.getString("description").orEmpty()
+        )
+
+    private fun mapBed(
+        doc: com.google.firebase.firestore.DocumentSnapshot
+    ): Bed =
         Bed(
             id = doc.id,
             ownerUid = doc.getString("ownerUid").orEmpty(),
             bedNumber = doc.getString("bedNumber").orEmpty(),
-            status = doc.getString("status") ?: BedStatus.AVAILABLE.name,
+            status = doc.getString("status")
+                ?: BedStatus.AVAILABLE.name,
             monthlyRent = doc.getDouble("monthlyRent") ?: 0.0,
             expectedAvailableDate =
                 doc.getString("expectedAvailableDate").orEmpty(),
-            activeBookingId = doc.getString("activeBookingId").orEmpty(),
-            lockedByStudentId = doc.getString("lockedByStudentId").orEmpty()
+            expectedAvailableAt =
+                doc.getTimestamp("expectedAvailableAt"),
+            activeBookingId =
+                doc.getString("activeBookingId").orEmpty(),
+            lockedByStudentId =
+                doc.getString("lockedByStudentId").orEmpty()
         )
 
     // ---------------------------------------------------------
     // OWNER: OBSERVE ROOMS
     // ---------------------------------------------------------
 
-    fun observeRooms(propertyId: String): Flow<List<Room>> = callbackFlow {
+    fun observeRooms(
+        propertyId: String
+    ): Flow<List<Room>> = callbackFlow {
+
         var registration: ListenerRegistration? = null
 
         try {
-            verifyOwner(propertyId)
+            val ownerUid = verifyOwner(propertyId)
 
             registration = roomsCollection(propertyId)
+                .whereEqualTo("ownerUid", ownerUid)
                 .addSnapshotListener { snapshot, error ->
+
                     if (error != null) {
                         close(error)
                         return@addSnapshotListener
                     }
 
                     val rooms = snapshot?.documents.orEmpty()
-                        .map { doc ->
-                            Room(
-                                id = doc.id,
-                                ownerUid = doc.getString("ownerUid").orEmpty(),
-                                roomNumber = doc.getString("roomNumber").orEmpty(),
-                                floor = doc.getString("floor").orEmpty(),
-                                roomType = doc.getString("roomType").orEmpty(),
-                                capacity = (doc.getLong("capacity") ?: 1L).toInt(),
-                                description = doc.getString("description").orEmpty()
-                            )
-                        }
+                        .map(::mapRoom)
                         .sortedBy { it.roomNumber }
 
                     trySend(rooms)
                 }
+
         } catch (e: Exception) {
             close(e)
         }
 
-        awaitClose { registration?.remove() }
+        awaitClose {
+            registration?.remove()
+        }
     }
 
     // ---------------------------------------------------------
@@ -290,14 +335,22 @@ class RoomBedRepository(
         propertyId: String,
         roomId: String
     ): Flow<List<Bed>> = callbackFlow {
+
         var registration: ListenerRegistration? = null
 
         try {
-            verifyOwner(propertyId)
-            releaseDueBeds(propertyId, roomId)
+            val ownerUid = verifyOwner(propertyId)
+
+            releaseDueBeds(
+                propertyId = propertyId,
+                roomId = roomId,
+                ownerUid = ownerUid
+            )
 
             registration = bedsCollection(propertyId, roomId)
+                .whereEqualTo("ownerUid", ownerUid)
                 .addSnapshotListener { snapshot, error ->
+
                     if (error != null) {
                         close(error)
                         return@addSnapshotListener
@@ -309,18 +362,24 @@ class RoomBedRepository(
 
                     trySend(beds)
                 }
+
         } catch (e: Exception) {
             close(e)
         }
 
-        awaitClose { registration?.remove() }
+        awaitClose {
+            registration?.remove()
+        }
     }
 
     // ---------------------------------------------------------
     // STUDENT: OBSERVE ROOMS
     // ---------------------------------------------------------
 
-    fun observeStudentRooms(propertyId: String): Flow<List<Room>> = callbackFlow {
+    fun observeStudentRooms(
+        propertyId: String
+    ): Flow<List<Room>> = callbackFlow {
+
         var registration: ListenerRegistration? = null
 
         try {
@@ -329,32 +388,26 @@ class RoomBedRepository(
             registration = roomsCollection(propertyId)
                 .whereEqualTo("ownerUid", ownerUid)
                 .addSnapshotListener { snapshot, error ->
+
                     if (error != null) {
                         close(error)
                         return@addSnapshotListener
                     }
 
                     val rooms = snapshot?.documents.orEmpty()
-                        .map { doc ->
-                            Room(
-                                id = doc.id,
-                                ownerUid = doc.getString("ownerUid").orEmpty(),
-                                roomNumber = doc.getString("roomNumber").orEmpty(),
-                                floor = doc.getString("floor").orEmpty(),
-                                roomType = doc.getString("roomType").orEmpty(),
-                                capacity = (doc.getLong("capacity") ?: 1L).toInt(),
-                                description = doc.getString("description").orEmpty()
-                            )
-                        }
+                        .map(::mapRoom)
                         .sortedBy { it.roomNumber }
 
                     trySend(rooms)
                 }
+
         } catch (e: Exception) {
             close(e)
         }
 
-        awaitClose { registration?.remove() }
+        awaitClose {
+            registration?.remove()
+        }
     }
 
     // ---------------------------------------------------------
@@ -365,17 +418,22 @@ class RoomBedRepository(
         propertyId: String,
         roomId: String
     ): Flow<List<Bed>> = callbackFlow {
+
         var registration: ListenerRegistration? = null
 
         try {
             val ownerUid = verifyStudent(propertyId)
 
-            // Release due beds before showing availability to the student.
-            releaseDueBeds(propertyId, roomId)
+            releaseDueBeds(
+                propertyId = propertyId,
+                roomId = roomId,
+                ownerUid = ownerUid
+            )
 
             registration = bedsCollection(propertyId, roomId)
                 .whereEqualTo("ownerUid", ownerUid)
                 .addSnapshotListener { snapshot, error ->
+
                     if (error != null) {
                         close(error)
                         return@addSnapshotListener
@@ -387,11 +445,14 @@ class RoomBedRepository(
 
                     trySend(beds)
                 }
+
         } catch (e: Exception) {
             close(e)
         }
 
-        awaitClose { registration?.remove() }
+        awaitClose {
+            registration?.remove()
+        }
     }
 
     // ---------------------------------------------------------
@@ -403,18 +464,28 @@ class RoomBedRepository(
         draft: RoomDraft
     ) {
         val uid = verifyOwner(propertyId)
+
         val roomId = safeDocumentId(draft.roomNumber)
 
-        require(roomId.isNotBlank()) { "Enter a valid room number." }
-        require(draft.capacity > 0) { "Room capacity must be at least 1." }
+        require(roomId.isNotBlank()) {
+            "Enter a valid room number."
+        }
 
-        val roomRef = roomsCollection(propertyId).document(roomId)
+        require(draft.capacity > 0) {
+            "Room capacity must be at least 1."
+        }
+
+        val roomRef = roomsCollection(propertyId)
+            .document(roomId)
 
         firestore.runTransaction { transaction ->
+
             val existing = transaction.get(roomRef)
 
             if (existing.exists()) {
-                throw IllegalStateException("This room number already exists.")
+                throw IllegalStateException(
+                    "This room number already exists."
+                )
             }
 
             val now = Timestamp.now()
@@ -444,14 +515,33 @@ class RoomBedRepository(
         room: Room,
         draft: RoomDraft
     ) {
-        verifyOwner(propertyId)
+        val uid = verifyOwner(propertyId)
 
-        require(room.id.isNotBlank()) { "Invalid room." }
-        require(draft.capacity > 0) { "Room capacity must be at least 1." }
+        require(room.id.isNotBlank()) {
+            "Invalid room."
+        }
 
-        roomsCollection(propertyId)
+        require(draft.capacity > 0) {
+            "Room capacity must be at least 1."
+        }
+
+        val roomRef = roomsCollection(propertyId)
             .document(room.id)
-            .update(
+
+        firestore.runTransaction { transaction ->
+
+            val existing = transaction.get(roomRef)
+
+            if (!existing.exists() ||
+                existing.getString("ownerUid") != uid
+            ) {
+                throw IllegalStateException(
+                    "Room not found or not owned by you."
+                )
+            }
+
+            transaction.update(
+                roomRef,
                 mapOf(
                     "floor" to draft.floor.trim(),
                     "roomType" to draft.roomType.trim(),
@@ -459,7 +549,10 @@ class RoomBedRepository(
                     "description" to draft.description.trim(),
                     "updatedAt" to Timestamp.now()
                 )
-            ).await()
+            )
+
+            true
+        }.await()
     }
 
     // ---------------------------------------------------------
@@ -470,10 +563,15 @@ class RoomBedRepository(
         propertyId: String,
         roomId: String
     ) {
-        verifyOwner(propertyId)
+        val uid = verifyOwner(propertyId)
 
-        val roomRef = roomsCollection(propertyId).document(roomId)
-        val beds = roomRef.collection("beds").get().await()
+        val roomRef = roomsCollection(propertyId)
+            .document(roomId)
+
+        val beds = roomRef.collection("beds")
+            .whereEqualTo("ownerUid", uid)
+            .get()
+            .await()
 
         if (!beds.isEmpty) {
             throw IllegalStateException(
@@ -481,7 +579,21 @@ class RoomBedRepository(
             )
         }
 
-        roomRef.delete().await()
+        firestore.runTransaction { transaction ->
+
+            val room = transaction.get(roomRef)
+
+            if (!room.exists() ||
+                room.getString("ownerUid") != uid
+            ) {
+                throw IllegalStateException(
+                    "Room not found or not owned by you."
+                )
+            }
+
+            transaction.delete(roomRef)
+            true
+        }.await()
     }
 
     // ---------------------------------------------------------
@@ -494,25 +606,41 @@ class RoomBedRepository(
         draft: BedDraft
     ) {
         val uid = verifyOwner(propertyId)
+
         val bedId = safeDocumentId(draft.bedNumber)
 
-        require(bedId.isNotBlank()) { "Enter a valid bed number." }
-        require(draft.monthlyRent >= 0) { "Rent cannot be negative." }
+        require(bedId.isNotBlank()) {
+            "Enter a valid bed number."
+        }
 
-        val roomRef = roomsCollection(propertyId).document(roomId)
-        val bedRef = bedsCollection(propertyId, roomId).document(bedId)
+        require(draft.monthlyRent >= 0) {
+            "Rent cannot be negative."
+        }
+
+        val roomRef = roomsCollection(propertyId)
+            .document(roomId)
+
+        val bedRef = bedsCollection(propertyId, roomId)
+            .document(bedId)
 
         firestore.runTransaction { transaction ->
+
             val room = transaction.get(roomRef)
 
-            if (!room.exists() || room.getString("ownerUid") != uid) {
-                throw IllegalStateException("Room not found or not owned by you.")
+            if (!room.exists() ||
+                room.getString("ownerUid") != uid
+            ) {
+                throw IllegalStateException(
+                    "Room not found or not owned by you."
+                )
             }
 
             val existing = transaction.get(bedRef)
 
             if (existing.exists()) {
-                throw IllegalStateException("This bed number already exists.")
+                throw IllegalStateException(
+                    "This bed number already exists."
+                )
             }
 
             val now = Timestamp.now()
@@ -525,10 +653,13 @@ class RoomBedRepository(
                     "status" to BedStatus.AVAILABLE.name,
                     "monthlyRent" to draft.monthlyRent,
                     "expectedAvailableDate" to "",
+                    "expectedAvailableAt" to null,
                     "createdAt" to now,
                     "updatedAt" to now
                 )
             )
+
+            true
         }.await()
     }
 
@@ -542,27 +673,37 @@ class RoomBedRepository(
         bedId: String,
         status: BedStatus
     ) {
-        verifyOwner(propertyId)
+        val uid = verifyOwner(propertyId)
 
         if (status != BedStatus.AVAILABLE &&
             status != BedStatus.NOTICE
         ) {
             throw IllegalStateException(
-                "Beds can only be manually marked Available or Notice. Booking status is managed by the booking system."
+                "Beds can only be manually marked Available or Notice. " +
+                        "Booking status is managed by the booking system."
             )
         }
 
-        val bedRef = bedsCollection(propertyId, roomId).document(bedId)
+        val bedRef = bedsCollection(propertyId, roomId)
+            .document(bedId)
 
         firestore.runTransaction { transaction ->
+
             val bed = transaction.get(bedRef)
 
-            if (!bed.exists()) {
-                throw IllegalStateException("Bed not found.")
+            if (!bed.exists() ||
+                bed.getString("ownerUid") != uid
+            ) {
+                throw IllegalStateException(
+                    "Bed not found or not owned by you."
+                )
             }
 
-            val currentStatus = bed.getString("status").orEmpty()
-            val activeBookingId = bed.getString("activeBookingId").orEmpty()
+            val currentStatus =
+                bed.getString("status").orEmpty()
+
+            val activeBookingId =
+                bed.getString("activeBookingId").orEmpty()
 
             if (currentStatus == BedStatus.LOCKED.name ||
                 currentStatus == BedStatus.OCCUPIED.name ||
@@ -578,9 +719,11 @@ class RoomBedRepository(
                 mapOf(
                     "status" to status.name,
                     "expectedAvailableDate" to "",
+                    "expectedAvailableAt" to null,
                     "updatedAt" to Timestamp.now()
                 )
             )
+
             true
         }.await()
     }
@@ -594,19 +737,27 @@ class RoomBedRepository(
         roomId: String,
         bedId: String
     ) {
-        verifyOwner(propertyId)
+        val uid = verifyOwner(propertyId)
 
-        val bedRef = bedsCollection(propertyId, roomId).document(bedId)
+        val bedRef = bedsCollection(propertyId, roomId)
+            .document(bedId)
 
         firestore.runTransaction { transaction ->
+
             val bed = transaction.get(bedRef)
 
-            if (!bed.exists()) {
-                throw IllegalStateException("Bed not found.")
+            if (!bed.exists() ||
+                bed.getString("ownerUid") != uid
+            ) {
+                throw IllegalStateException(
+                    "Bed not found or not owned by you."
+                )
             }
 
             val status = bed.getString("status").orEmpty()
-            val activeBookingId = bed.getString("activeBookingId").orEmpty()
+
+            val activeBookingId =
+                bed.getString("activeBookingId").orEmpty()
 
             if (status != BedStatus.AVAILABLE.name ||
                 activeBookingId.isNotBlank()

@@ -1,5 +1,7 @@
 package com.splitstay.app.room.data
 
+import com.google.firebase.Timestamp
+
 enum class BedStatus {
     AVAILABLE,
     LOCKED,
@@ -16,6 +18,7 @@ data class Bed(
 
     // Public availability information for students browsing beds
     val expectedAvailableDate: String = "",
+    val expectedAvailableAt: Timestamp? = null,
 
     // Active booking reference
     val activeBookingId: String = "",
