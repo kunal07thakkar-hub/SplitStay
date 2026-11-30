@@ -10,6 +10,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.util.Date
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 
@@ -62,6 +64,14 @@ class BookingRepository(
         } catch (_: Exception) {
             throw IllegalStateException("Please select a valid $label.")
         }
+
+    private fun timestampForAvailability(date: LocalDate): Timestamp {
+        val instant = date
+            .atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+
+        return Timestamp(Date.from(instant))
+    }
 
     /*
      * Spark-compatible lazy release:
@@ -339,6 +349,7 @@ class BookingRepository(
                     "requestedExtensionDays" to 0,
                     "extensionRequestStatus" to ExtensionRequestStatus.NONE.name,
                     "actualVacatedDate" to "",
+                    "bedAvailableAt" to null,
                     "bedAvailableFrom" to "",
                     "createdAt" to now,
                     "updatedAt" to now
@@ -427,6 +438,7 @@ class BookingRepository(
                     "moveOutRequestedAt" to now,
                     "approvedMoveOutDate" to "",
                     "bedAvailableFrom" to "",
+                    "bedAvailableAt" to null,
                     "updatedAt" to now
                 )
             )
@@ -564,6 +576,7 @@ class BookingRepository(
             val requestedDate = booking.getString("requestedMoveOutDate").orEmpty()
             val date = parseDate(requestedDate, "requested move-out date")
             val availableFrom = date.plusDays(1).toString()
+            val availableAt = timestampForAvailability(date.plusDays(1))
 
             val bedRef = bedReference(
                 booking.getString("propertyId").orEmpty(),
@@ -589,6 +602,7 @@ class BookingRepository(
                     "moveOutRequestStatus" to MoveOutRequestStatus.APPROVED.name,
                     "approvedMoveOutDate" to requestedDate,
                     "bedAvailableFrom" to availableFrom,
+                    "bedAvailableAt" to availableAt,
                     "updatedAt" to now
                 )
             )
