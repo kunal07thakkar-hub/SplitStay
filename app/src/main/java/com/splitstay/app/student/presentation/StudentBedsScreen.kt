@@ -21,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,10 +29,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,144 +58,92 @@ fun StudentBedsScreen(
     isSubmittingBooking: Boolean,
     bookingMessage: String?,
     bookingError: String?,
-    onRequestBooking: (String, String, String) -> Unit,
+    onRequestBooking: (String, String) -> Unit,
     onClearBookingMessages: () -> Unit
 ) {
     var selectedBed by remember { mutableStateOf<Bed?>(null) }
-    var datePickerStep by remember { mutableIntStateOf(0) }
-    var moveInDate by remember { mutableStateOf<LocalDate?>(null) }
-    var dateSelectionError by remember { mutableStateOf<String?>(null) }
+    var showMoveInPicker by remember { mutableStateOf(false) }
 
-    val today = remember { LocalDate.now() }
-
-    if (selectedBed != null && datePickerStep in 1..2) {
-        val bed = selectedBed!!
-
-        key(datePickerStep) {
-            val initialDate = if (datePickerStep == 1) {
-                today
-            } else {
-                (moveInDate ?: today).plusDays(1)
+    val today = LocalDate.now()
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = today
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val date = Instant.ofEpochMilli(utcTimeMillis)
+                    .atZone(ZoneOffset.UTC)
+                    .toLocalDate()
+                return !date.isBefore(today)
             }
+        }
+    )
 
-            val datePickerState = rememberDatePickerState(
-                initialSelectedDateMillis = initialDate
-                    .atStartOfDay(ZoneOffset.UTC)
-                    .toInstant()
-                    .toEpochMilli()
-            )
-
-            DatePickerDialog(
-                onDismissRequest = {
-                    if (!isSubmittingBooking) {
-                        datePickerStep = 0
-                        selectedBed = null
-                        dateSelectionError = null
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = !isSubmittingBooking &&
-                                datePickerState.selectedDateMillis != null,
-                        onClick = {
-                            val selectedMillis =
-                                datePickerState.selectedDateMillis
-
-                            if (selectedMillis != null) {
-                                val selectedDate = Instant
-                                    .ofEpochMilli(selectedMillis)
+    if (showMoveInPicker && selectedBed != null) {
+        DatePickerDialog(
+            onDismissRequest = {
+                if (!isSubmittingBooking) showMoveInPicker = false
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isSubmittingBooking &&
+                            datePickerState.selectedDateMillis != null,
+                    onClick = {
+                        val selectedDate = datePickerState.selectedDateMillis
+                            ?.let {
+                                Instant.ofEpochMilli(it)
                                     .atZone(ZoneOffset.UTC)
                                     .toLocalDate()
-
-                                if (datePickerStep == 1) {
-                                    if (selectedDate.isBefore(today)) {
-                                        dateSelectionError =
-                                            "Move-in date cannot be in the past."
-                                    } else {
-                                        moveInDate = selectedDate
-                                        dateSelectionError = null
-                                        datePickerStep = 2
-                                    }
-                                } else {
-                                    val startDate = moveInDate
-
-                                    if (
-                                        startDate == null ||
-                                        !selectedDate.isAfter(startDate)
-                                    ) {
-                                        dateSelectionError =
-                                            "Move-out date must be after move-in date."
-                                    } else {
-                                        onRequestBooking(
-                                            bed.id,
-                                            startDate.toString(),
-                                            selectedDate.toString()
-                                        )
-
-                                        datePickerStep = 0
-                                        selectedBed = null
-                                        dateSelectionError = null
-                                    }
-                                }
                             }
+
+                        val bed = selectedBed
+                        if (bed != null && selectedDate != null) {
+                            onRequestBooking(bed.id, selectedDate.toString())
                         }
-                    ) {
-                        Text(
-                            if (datePickerStep == 1) {
-                                "Next"
-                            } else {
-                                "Submit request"
-                            }
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        enabled = !isSubmittingBooking,
-                        onClick = {
-                            if (datePickerStep == 2) {
-                                datePickerStep = 1
-                                dateSelectionError = null
-                            } else {
-                                datePickerStep = 0
-                                selectedBed = null
-                            }
-                        }
-                    ) {
-                        Text(
-                            if (datePickerStep == 2) {
-                                "Back"
-                            } else {
-                                "Cancel"
-                            }
-                        )
-                    }
-                }
-            ) {
-                Column {
-                    Text(
-                        text = if (datePickerStep == 1) {
-                            "Choose your move-in date"
-                        } else {
-                            "Choose your move-out date"
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(
-                            horizontal = 24.dp,
-                            vertical = 8.dp
-                        )
-                    )
 
-                    if (dateSelectionError != null) {
-                        Text(
-                            text = dateSelectionError!!,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
+                        showMoveInPicker = false
+                        selectedBed = null
                     }
-
-                    DatePicker(state = datePickerState)
+                ) {
+                    Text("Confirm request")
                 }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isSubmittingBooking,
+                    onClick = { showMoveInPicker = false }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            Column {
+                Text(
+                    text = "Stay at least 1 month and request for move-out at least 1 month in advance.",
+                    modifier = Modifier.padding(
+                        start = 24.dp,
+                        end = 24.dp,
+                        top = 16.dp
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                DatePicker(
+                    state = datePickerState,
+                    title = { Text("Select move-in date") }
+                )
+
+                Text(
+                    text = "You will request your move-out date separately from My Bookings.",
+                    modifier = Modifier.padding(
+                        start = 24.dp,
+                        end = 24.dp,
+                        bottom = 12.dp
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
     }
@@ -228,47 +175,31 @@ fun StudentBedsScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusLegend(
-                    "Available",
-                    Color(0xFFDCFCE7),
-                    Color(0xFF166534)
-                )
-                StatusLegend(
-                    "Notice",
-                    Color(0xFFFEF3C7),
-                    Color(0xFF92400E)
-                )
+                StatusLegend("Available", Color(0xFFDCFCE7), Color(0xFF166534))
+                StatusLegend("Notice", Color(0xFFFEF3C7), Color(0xFF92400E))
             }
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusLegend(
-                    "Locked",
-                    Color(0xFFFFEDD5),
-                    Color(0xFF9A3412)
-                )
-                StatusLegend(
-                    "Occupied",
-                    Color(0xFFE2E8F0),
-                    Color(0xFF475569)
-                )
+                StatusLegend("Locked", Color(0xFFFFEDD5), Color(0xFF9A3412))
+                StatusLegend("Occupied", Color(0xFFE2E8F0), Color(0xFF475569))
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (bookingMessage != null) {
+            bookingMessage?.let {
                 Text(
-                    text = bookingMessage,
+                    text = it,
                     color = Color(0xFF166534),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            if (bookingError != null) {
+            bookingError?.let {
                 Text(
-                    text = bookingError,
+                    text = it,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -311,9 +242,7 @@ fun StudentBedsScreen(
                             text = errorMessage,
                             color = MaterialTheme.colorScheme.error
                         )
-
                         Spacer(modifier = Modifier.height(12.dp))
-
                         Button(onClick = onRetry) {
                             Text("Try again")
                         }
@@ -339,19 +268,18 @@ fun StudentBedsScreen(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(
-                            items = beds,
-                            key = { it.id }
-                        ) { bed ->
+                        items(items = beds, key = { it.id }) { bed ->
                             BedResultCard(
                                 bed = bed,
                                 enabled = !isSubmittingBooking,
                                 onRequestBooking = {
                                     onClearBookingMessages()
+                                    datePickerState.selectedDateMillis =
+                                        today.atStartOfDay(ZoneOffset.UTC)
+                                            .toInstant()
+                                            .toEpochMilli()
                                     selectedBed = bed
-                                    moveInDate = null
-                                    datePickerStep = 1
-                                    dateSelectionError = null
+                                    showMoveInPicker = true
                                 }
                             )
                         }
@@ -427,7 +355,13 @@ private fun BedResultCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "₹${String.format(Locale("en", "IN"), "%,.0f", bed.monthlyRent)} / month",
+                text = "₹${
+                    String.format(
+                        Locale("en", "IN"),
+                        "%,.0f",
+                        bed.monthlyRent
+                    )
+                } / month",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )

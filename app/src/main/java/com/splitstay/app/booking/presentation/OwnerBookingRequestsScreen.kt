@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -27,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.splitstay.app.booking.data.Booking
-import com.splitstay.app.booking.data.formatBookingDate
+import com.splitstay.app.booking.data.MoveOutRequestStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +57,6 @@ fun OwnerBookingRequestsScreen(
             )
         }
     ) { paddingValues ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -64,12 +64,12 @@ fun OwnerBookingRequestsScreen(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Manage student booking requests",
+                text = "Manage student booking and move-out requests",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.padding(6.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             state.message?.let {
                 Text(
@@ -119,6 +119,12 @@ fun OwnerBookingRequestsScreen(
                                 },
                                 onReject = {
                                     viewModel.rejectBooking(booking.id)
+                                },
+                                onApproveMoveOut = {
+                                    viewModel.approveMoveOutRequest(booking.id)
+                                },
+                                onRejectMoveOut = {
+                                    viewModel.rejectMoveOutRequest(booking.id)
                                 }
                             )
                         }
@@ -134,18 +140,20 @@ private fun OwnerBookingCard(
     booking: Booking,
     isSubmitting: Boolean,
     onApprove: () -> Unit,
-    onReject: () -> Unit
+    onReject: () -> Unit,
+    onApproveMoveOut: () -> Unit,
+    onRejectMoveOut: () -> Unit
 ) {
     val isPending = booking.status == "PENDING"
+    val hasPendingMoveOut =
+        booking.moveOutRequestStatus == MoveOutRequestStatus.PENDING.name
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -177,19 +185,8 @@ private fun OwnerBookingCard(
             Text("Property: ${booking.propertyName}")
             Text("Room: ${booking.roomNumber}")
             Text("Bed: ${booking.bedNumber}")
-
-            if (booking.moveInDate.isNotBlank()) {
-                Text("Move-in: ${formatBookingDate(booking.moveInDate)}")
-            }
-
-            if (booking.moveOutDate.isNotBlank()) {
-                Text("Move-out: ${formatBookingDate(booking.moveOutDate)}")
-            }
-
-            Text(
-                text = "Monthly rent: ₹${booking.monthlyRent.toInt()}",
-                fontWeight = FontWeight.SemiBold
-            )
+            Text("Monthly rent: ₹${booking.monthlyRent.toInt()}")
+            Text("Move-in date: ${booking.moveInDate.ifBlank { "Not recorded" }}")
 
             if (isPending) {
                 Row(
@@ -210,6 +207,55 @@ private fun OwnerBookingCard(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Reject")
+                    }
+                }
+            }
+
+            if (booking.status == "APPROVED") {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Move-out request: ${booking.moveOutRequestStatus}",
+                    fontWeight = FontWeight.Bold
+                )
+
+                if (booking.moveOutRequestStatus !=
+                    MoveOutRequestStatus.NONE.name
+                ) {
+                    Text("Requested move-out date: ${booking.requestedMoveOutDate}")
+                }
+
+                if (booking.moveOutRequestStatus ==
+                    MoveOutRequestStatus.APPROVED.name
+                ) {
+                    Text("Approved move-out date: ${booking.approvedMoveOutDate}")
+                }
+
+                if (hasPendingMoveOut) {
+                    Text(
+                        "The student has requested to move out. Review the requested date.",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Button(
+                            onClick = onApproveMoveOut,
+                            enabled = !isSubmitting,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Approve Move-out")
+                        }
+
+                        OutlinedButton(
+                            onClick = onRejectMoveOut,
+                            enabled = !isSubmitting,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Reject")
+                        }
                     }
                 }
             }

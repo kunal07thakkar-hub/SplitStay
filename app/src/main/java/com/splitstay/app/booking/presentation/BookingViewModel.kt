@@ -32,8 +32,7 @@ class BookingViewModel(
         propertyId: String,
         roomId: String,
         bedId: String,
-        moveInDate: String,
-        moveOutDate: String
+        moveInDate: String
     ) {
         if (_uiState.value.isSubmitting) return
 
@@ -49,8 +48,7 @@ class BookingViewModel(
                     propertyId = propertyId,
                     roomId = roomId,
                     bedId = bedId,
-                    moveInDate = moveInDate,
-                    moveOutDate = moveOutDate
+                    moveInDate = moveInDate
                 )
 
                 _uiState.value = _uiState.value.copy(
@@ -61,6 +59,38 @@ class BookingViewModel(
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
                     error = e.message ?: "Unable to submit booking request."
+                )
+            }
+        }
+    }
+
+    fun requestMoveOut(
+        bookingId: String,
+        moveOutDate: String
+    ) {
+        if (_uiState.value.isSubmitting) return
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isSubmitting = true,
+                error = null,
+                message = null
+            )
+
+            try {
+                repository.requestMoveOut(
+                    bookingId = bookingId,
+                    requestedMoveOutDate = moveOutDate
+                )
+
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    message = "Move-out request sent to the owner."
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    error = e.message ?: "Unable to submit move-out request."
                 )
             }
         }
@@ -146,6 +176,51 @@ class BookingViewModel(
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
                     error = e.message ?: "Unable to update booking."
+                )
+            }
+        }
+    }
+
+    fun approveMoveOutRequest(bookingId: String) {
+        updateMoveOutDecision(bookingId, approve = true)
+    }
+
+    fun rejectMoveOutRequest(bookingId: String) {
+        updateMoveOutDecision(bookingId, approve = false)
+    }
+
+    private fun updateMoveOutDecision(
+        bookingId: String,
+        approve: Boolean
+    ) {
+        if (_uiState.value.isSubmitting) return
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isSubmitting = true,
+                error = null,
+                message = null
+            )
+
+            try {
+                if (approve) {
+                    repository.approveMoveOutRequest(bookingId)
+                } else {
+                    repository.rejectMoveOutRequest(bookingId)
+                }
+
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    message = if (approve) {
+                        "Move-out request approved."
+                    } else {
+                        "Move-out request rejected. The booking remains active."
+                    }
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    error = e.message ?: "Unable to update move-out request."
                 )
             }
         }

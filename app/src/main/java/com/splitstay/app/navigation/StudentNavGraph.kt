@@ -167,13 +167,12 @@ fun NavGraphBuilder.studentNavGraph(
                 isSubmittingBooking = bookingState.isSubmitting,
                 bookingMessage = bookingState.message,
                 bookingError = bookingState.error,
-                onRequestBooking = { bedId, moveInDate, moveOutDate ->
+                onRequestBooking = { bedId, moveInDate ->
                     bookingViewModel.requestBooking(
                         propertyId = route.propertyId,
                         roomId = route.roomId,
                         bedId = bedId,
-                        moveInDate = moveInDate,
-                        moveOutDate = moveOutDate
+                        moveInDate = moveInDate
                     )
                 },
                 onClearBookingMessages = {
