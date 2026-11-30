@@ -9,6 +9,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 
@@ -44,11 +45,8 @@ class BookingRepository(
         return user.uid
     }
 
-    private suspend fun verifyStudent() =
-        verifyUser("STUDENT", "ACTIVE")
-
-    private suspend fun verifyOwner() =
-        verifyUser("OWNER", "APPROVED")
+    private suspend fun verifyStudent() = verifyUser("STUDENT", "ACTIVE")
+    private suspend fun verifyOwner() = verifyUser("OWNER", "APPROVED")
 
     private fun bedReference(propertyId: String, roomId: String, bedId: String) =
         firestore.collection("properties").document(propertyId)
@@ -65,8 +63,129 @@ class BookingRepository(
             throw IllegalStateException("Please select a valid $label.")
         }
 
+    /*
+     * Spark-compatible lazy release:
+     * There is no scheduled midnight job. When a student or owner opens
+     * their booking list, due beds are checked and released transactionally.
+     *
+     * The bed becomes available on bedAvailableFrom, which is the day
+     * after the actual/approved move-out date.
+     */
+    private suspend fun releaseDueBeds(field: String, uid: String) {
+        val today = LocalDate.now()
+
+        val snapshot = firestore.collection("bookings")
+            .whereEqualTo(field, uid)
+            .get()
+            .await()
+
+        val dueBookings = snapshot.documents.filter { document ->
+            val status = document.getString("status").orEmpty()
+            val availableFrom = document.getString("bedAvailableFrom").orEmpty()
+
+            val eligibleStatus =
+                status == BookingStatus.APPROVED.name ||
+                        status == BookingStatus.COMPLETED.name
+
+            eligibleStatus &&
+                    availableFrom.isNotBlank() &&
+                    runCatching { !LocalDate.parse(availableFrom).isAfter(today) }
+                        .getOrDefault(false)
+        }
+
+        for (document in dueBookings) {
+            val bookingId = document.id
+            val bookingRef = bookingReference(bookingId)
+
+            runCatching {
+                firestore.runTransaction { transaction ->
+                    val booking = transaction.get(bookingRef)
+
+                    if (!booking.exists()) {
+                        return@runTransaction false
+                    }
+
+                    val status = booking.getString("status").orEmpty()
+                    val availableFrom = booking.getString("bedAvailableFrom").orEmpty()
+
+                    val eligibleStatus =
+                        status == BookingStatus.APPROVED.name ||
+                                status == BookingStatus.COMPLETED.name
+
+                    if (!eligibleStatus || availableFrom.isBlank()) {
+                        return@runTransaction false
+                    }
+
+                    val releaseDate = runCatching {
+                        LocalDate.parse(availableFrom)
+                    }.getOrNull() ?: return@runTransaction false
+
+                    if (releaseDate.isAfter(today)) {
+                        return@runTransaction false
+                    }
+
+                    val propertyId = booking.getString("propertyId").orEmpty()
+                    val roomId = booking.getString("roomId").orEmpty()
+                    val bedId = booking.getString("bedId").orEmpty()
+
+                    if (propertyId.isBlank() || roomId.isBlank() || bedId.isBlank()) {
+                        return@runTransaction false
+                    }
+
+                    val bedRef = bedReference(propertyId, roomId, bedId)
+                    val bed = transaction.get(bedRef)
+
+                    // Never release a bed that has since been assigned
+                    // to a different booking.
+                    if (bed.exists() &&
+                        bed.getString("activeBookingId") == bookingId &&
+                        bed.getString("status") == "OCCUPIED"
+                    ) {
+                        val now = Timestamp.now()
+
+                        transaction.update(
+                            bedRef,
+                            mapOf(
+                                "status" to "AVAILABLE",
+                                "activeBookingId" to FieldValue.delete(),
+                                "lockedByStudentId" to FieldValue.delete(),
+                                "expectedAvailableDate" to "",
+                                "updatedAt" to now
+                            )
+                        )
+
+                        if (status != BookingStatus.COMPLETED.name) {
+                            transaction.update(
+                                bookingRef,
+                                mapOf(
+                                    "status" to BookingStatus.COMPLETED.name,
+                                    "updatedAt" to now
+                                )
+                            )
+                        }
+
+                        true
+                    } else {
+                        false
+                    }
+                }.await()
+            }
+        }
+    }
+
     private fun observeBookings(field: String, uid: String): Flow<List<Booking>> =
         callbackFlow {
+            // Run the due-date check before attaching the live listener.
+            launch {
+                try {
+                    releaseDueBeds(field, uid)
+                } catch (error: Exception) {
+                    // Keep the live booking listener active. The error is
+                    // surfaced through the normal Firestore listener if
+                    // reading the booking list itself is not permitted.
+                }
+            }
+
             val registration: ListenerRegistration =
                 firestore.collection("bookings")
                     .whereEqualTo(field, uid)
@@ -91,13 +210,18 @@ class BookingRepository(
                                 bedId = doc.getString("bedId").orEmpty(),
                                 bedNumber = doc.getString("bedNumber").orEmpty(),
                                 monthlyRent = doc.getDouble("monthlyRent") ?: 0.0,
-                                status = doc.getString("status") ?: BookingStatus.PENDING.name,
+                                status = doc.getString("status")
+                                    ?: BookingStatus.PENDING.name,
                                 moveInDate = doc.getString("moveInDate").orEmpty(),
-                                requestedMoveOutDate = doc.getString("requestedMoveOutDate").orEmpty(),
-                                moveOutRequestStatus = doc.getString("moveOutRequestStatus")
-                                    ?: MoveOutRequestStatus.NONE.name,
-                                moveOutRequestedAt = doc.getTimestamp("moveOutRequestedAt"),
-                                approvedMoveOutDate = doc.getString("approvedMoveOutDate").orEmpty(),
+                                requestedMoveOutDate =
+                                    doc.getString("requestedMoveOutDate").orEmpty(),
+                                moveOutRequestStatus =
+                                    doc.getString("moveOutRequestStatus")
+                                        ?: MoveOutRequestStatus.NONE.name,
+                                moveOutRequestedAt =
+                                    doc.getTimestamp("moveOutRequestedAt"),
+                                approvedMoveOutDate =
+                                    doc.getString("approvedMoveOutDate").orEmpty(),
                                 requestedExtensionMoveOutDate =
                                     doc.getString("requestedExtensionMoveOutDate").orEmpty(),
                                 requestedExtensionDays =
@@ -105,11 +229,16 @@ class BookingRepository(
                                 extensionRequestStatus =
                                     doc.getString("extensionRequestStatus")
                                         ?: ExtensionRequestStatus.NONE.name,
-                                extensionRequestedAt = doc.getTimestamp("extensionRequestedAt"),
-                                extensionApprovedAt = doc.getTimestamp("extensionApprovedAt"),
-                                actualVacatedDate = doc.getString("actualVacatedDate").orEmpty(),
-                                earlyVacancyConfirmedAt = doc.getTimestamp("earlyVacancyConfirmedAt"),
-                                bedAvailableFrom = doc.getString("bedAvailableFrom").orEmpty(),
+                                extensionRequestedAt =
+                                    doc.getTimestamp("extensionRequestedAt"),
+                                extensionApprovedAt =
+                                    doc.getTimestamp("extensionApprovedAt"),
+                                actualVacatedDate =
+                                    doc.getString("actualVacatedDate").orEmpty(),
+                                earlyVacancyConfirmedAt =
+                                    doc.getTimestamp("earlyVacancyConfirmedAt"),
+                                bedAvailableFrom =
+                                    doc.getString("bedAvailableFrom").orEmpty(),
                                 createdAt = doc.getTimestamp("createdAt"),
                                 updatedAt = doc.getTimestamp("updatedAt")
                             )
@@ -130,7 +259,7 @@ class BookingRepository(
         observeBookings("ownerId", currentUid())
 
     // ---------------------------------------------------------
-    // STUDENT: CREATE A NORMAL BOOKING REQUEST
+    // STUDENT: CREATE BOOKING REQUEST
     // ---------------------------------------------------------
 
     suspend fun requestBooking(
@@ -252,7 +381,9 @@ class BookingRepository(
             }
 
             if (booking.getString("status") != BookingStatus.APPROVED.name) {
-                throw IllegalStateException("Only an active approved booking can request move-out.")
+                throw IllegalStateException(
+                    "Only an active approved booking can request move-out."
+                )
             }
 
             if (booking.getString("actualVacatedDate").orEmpty().isNotBlank()) {
@@ -281,7 +412,9 @@ class BookingRepository(
             if (requestStatus == MoveOutRequestStatus.PENDING.name ||
                 requestStatus == MoveOutRequestStatus.APPROVED.name
             ) {
-                throw IllegalStateException("A move-out request is already pending or approved.")
+                throw IllegalStateException(
+                    "A move-out request is already pending or approved."
+                )
             }
 
             val now = Timestamp.now()
@@ -302,7 +435,7 @@ class BookingRepository(
     }
 
     // ---------------------------------------------------------
-    // OWNER: APPROVE / REJECT A NORMAL BOOKING
+    // OWNER: APPROVE / REJECT NORMAL BOOKING
     // ---------------------------------------------------------
 
     suspend fun approveBooking(bookingId: String) {
@@ -316,47 +449,9 @@ class BookingRepository(
                 booking.getString("ownerId") != ownerUid ||
                 booking.getString("status") != BookingStatus.PENDING.name
             ) {
-                throw IllegalStateException("This booking is no longer pending or is not yours.")
-            }
-
-            val propertyId = booking.getString("propertyId").orEmpty()
-            val roomId = booking.getString("roomId").orEmpty()
-            val bedId = booking.getString("bedId").orEmpty()
-            val bedRef = bedReference(propertyId, roomId, bedId)
-            val bed = transaction.get(bedRef)
-
-            if (!bed.exists() ||
-                bed.getString("status") != "LOCKED" ||
-                bed.getString("activeBookingId") != bookingId
-            ) {
-                throw IllegalStateException("The bed lock does not match this booking.")
-            }
-
-            val now = Timestamp.now()
-            transaction.update(bookingRef, mapOf(
-                "status" to BookingStatus.APPROVED.name,
-                "updatedAt" to now
-            ))
-            transaction.update(bedRef, mapOf(
-                "status" to "OCCUPIED",
-                "updatedAt" to now
-            ))
-            true
-        }.await()
-    }
-
-    suspend fun rejectBooking(bookingId: String) {
-        val ownerUid = verifyOwner()
-        val bookingRef = bookingReference(bookingId)
-
-        firestore.runTransaction { transaction ->
-            val booking = transaction.get(bookingRef)
-
-            if (!booking.exists() ||
-                booking.getString("ownerId") != ownerUid ||
-                booking.getString("status") != BookingStatus.PENDING.name
-            ) {
-                throw IllegalStateException("This booking is no longer pending or is not yours.")
+                throw IllegalStateException(
+                    "This booking is no longer pending or is not yours."
+                )
             }
 
             val bedRef = bedReference(
@@ -374,16 +469,73 @@ class BookingRepository(
             }
 
             val now = Timestamp.now()
-            transaction.update(bookingRef, mapOf(
-                "status" to BookingStatus.REJECTED.name,
-                "updatedAt" to now
-            ))
-            transaction.update(bedRef, mapOf(
-                "status" to "AVAILABLE",
-                "activeBookingId" to FieldValue.delete(),
-                "lockedByStudentId" to FieldValue.delete(),
-                "updatedAt" to now
-            ))
+
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "status" to BookingStatus.APPROVED.name,
+                    "updatedAt" to now
+                )
+            )
+            transaction.update(
+                bedRef,
+                mapOf(
+                    "status" to "OCCUPIED",
+                    "updatedAt" to now
+                )
+            )
+            true
+        }.await()
+    }
+
+    suspend fun rejectBooking(bookingId: String) {
+        val ownerUid = verifyOwner()
+        val bookingRef = bookingReference(bookingId)
+
+        firestore.runTransaction { transaction ->
+            val booking = transaction.get(bookingRef)
+
+            if (!booking.exists() ||
+                booking.getString("ownerId") != ownerUid ||
+                booking.getString("status") != BookingStatus.PENDING.name
+            ) {
+                throw IllegalStateException(
+                    "This booking is no longer pending or is not yours."
+                )
+            }
+
+            val bedRef = bedReference(
+                booking.getString("propertyId").orEmpty(),
+                booking.getString("roomId").orEmpty(),
+                booking.getString("bedId").orEmpty()
+            )
+            val bed = transaction.get(bedRef)
+
+            if (!bed.exists() ||
+                bed.getString("status") != "LOCKED" ||
+                bed.getString("activeBookingId") != bookingId
+            ) {
+                throw IllegalStateException("The bed lock does not match this booking.")
+            }
+
+            val now = Timestamp.now()
+
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "status" to BookingStatus.REJECTED.name,
+                    "updatedAt" to now
+                )
+            )
+            transaction.update(
+                bedRef,
+                mapOf(
+                    "status" to "AVAILABLE",
+                    "activeBookingId" to FieldValue.delete(),
+                    "lockedByStudentId" to FieldValue.delete(),
+                    "updatedAt" to now
+                )
+            )
             true
         }.await()
     }
@@ -404,7 +556,9 @@ class BookingRepository(
                 booking.getString("status") != BookingStatus.APPROVED.name ||
                 booking.getString("moveOutRequestStatus") != MoveOutRequestStatus.PENDING.name
             ) {
-                throw IllegalStateException("There is no pending move-out request you can approve.")
+                throw IllegalStateException(
+                    "There is no pending move-out request you can approve."
+                )
             }
 
             val requestedDate = booking.getString("requestedMoveOutDate").orEmpty()
@@ -422,20 +576,29 @@ class BookingRepository(
                 bed.getString("activeBookingId") != bookingId ||
                 bed.getString("status") != "OCCUPIED"
             ) {
-                throw IllegalStateException("The bed is not linked to this active booking.")
+                throw IllegalStateException(
+                    "The bed is not linked to this active booking."
+                )
             }
 
             val now = Timestamp.now()
-            transaction.update(bookingRef, mapOf(
-                "moveOutRequestStatus" to MoveOutRequestStatus.APPROVED.name,
-                "approvedMoveOutDate" to requestedDate,
-                "bedAvailableFrom" to availableFrom,
-                "updatedAt" to now
-            ))
-            transaction.update(bedRef, mapOf(
-                "expectedAvailableDate" to availableFrom,
-                "updatedAt" to now
-            ))
+
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "moveOutRequestStatus" to MoveOutRequestStatus.APPROVED.name,
+                    "approvedMoveOutDate" to requestedDate,
+                    "bedAvailableFrom" to availableFrom,
+                    "updatedAt" to now
+                )
+            )
+            transaction.update(
+                bedRef,
+                mapOf(
+                    "expectedAvailableDate" to availableFrom,
+                    "updatedAt" to now
+                )
+            )
             true
         }.await()
     }
@@ -451,7 +614,9 @@ class BookingRepository(
                 booking.getString("ownerId") != ownerUid ||
                 booking.getString("moveOutRequestStatus") != MoveOutRequestStatus.PENDING.name
             ) {
-                throw IllegalStateException("There is no pending move-out request you can reject.")
+                throw IllegalStateException(
+                    "There is no pending move-out request you can reject."
+                )
             }
 
             val bedRef = bedReference(
@@ -462,27 +627,33 @@ class BookingRepository(
             val bed = transaction.get(bedRef)
             val now = Timestamp.now()
 
-            transaction.update(bookingRef, mapOf(
-                "moveOutRequestStatus" to MoveOutRequestStatus.REJECTED.name,
-                "requestedMoveOutDate" to "",
-                "moveOutRequestedAt" to FieldValue.delete(),
-                "approvedMoveOutDate" to "",
-                "bedAvailableFrom" to "",
-                "updatedAt" to now
-            ))
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "moveOutRequestStatus" to MoveOutRequestStatus.REJECTED.name,
+                    "requestedMoveOutDate" to "",
+                    "moveOutRequestedAt" to FieldValue.delete(),
+                    "approvedMoveOutDate" to "",
+                    "bedAvailableFrom" to "",
+                    "updatedAt" to now
+                )
+            )
 
             if (bed.exists() && bed.getString("activeBookingId") == bookingId) {
-                transaction.update(bedRef, mapOf(
-                    "expectedAvailableDate" to "",
-                    "updatedAt" to now
-                ))
+                transaction.update(
+                    bedRef,
+                    mapOf(
+                        "expectedAvailableDate" to "",
+                        "updatedAt" to now
+                    )
+                )
             }
             true
         }.await()
     }
 
     // ---------------------------------------------------------
-    // STUDENT: REQUEST AN EXTENSION
+    // STUDENT: REQUEST EXTENSION
     // ---------------------------------------------------------
 
     suspend fun requestExtension(
@@ -508,15 +679,21 @@ class BookingRepository(
             if (booking.getString("status") != BookingStatus.APPROVED.name ||
                 booking.getString("moveOutRequestStatus") != MoveOutRequestStatus.APPROVED.name
             ) {
-                throw IllegalStateException("An approved move-out date is required before requesting an extension.")
+                throw IllegalStateException(
+                    "An approved move-out date is required before requesting an extension."
+                )
             }
 
             if (booking.getString("actualVacatedDate").orEmpty().isNotBlank()) {
                 throw IllegalStateException("This bed has already been released.")
             }
 
-            if (booking.getString("extensionRequestStatus") == ExtensionRequestStatus.PENDING.name) {
-                throw IllegalStateException("You already have a pending extension request.")
+            if (booking.getString("extensionRequestStatus") ==
+                ExtensionRequestStatus.PENDING.name
+            ) {
+                throw IllegalStateException(
+                    "You already have a pending extension request."
+                )
             }
 
             val currentDate = parseDate(
@@ -526,13 +703,16 @@ class BookingRepository(
             val proposedDate = currentDate.plusDays(additionalDays)
             val now = Timestamp.now()
 
-            transaction.update(bookingRef, mapOf(
-                "requestedExtensionMoveOutDate" to proposedDate.toString(),
-                "requestedExtensionDays" to additionalDays,
-                "extensionRequestStatus" to ExtensionRequestStatus.PENDING.name,
-                "extensionRequestedAt" to now,
-                "updatedAt" to now
-            ))
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "requestedExtensionMoveOutDate" to proposedDate.toString(),
+                    "requestedExtensionDays" to additionalDays,
+                    "extensionRequestStatus" to ExtensionRequestStatus.PENDING.name,
+                    "extensionRequestedAt" to now,
+                    "updatedAt" to now
+                )
+            )
             true
         }.await()
     }
@@ -550,18 +730,32 @@ class BookingRepository(
 
             if (!booking.exists() ||
                 booking.getString("ownerId") != ownerUid ||
+                booking.getString("status") != BookingStatus.APPROVED.name ||
+                booking.getString("moveOutRequestStatus") != MoveOutRequestStatus.APPROVED.name ||
                 booking.getString("extensionRequestStatus") != ExtensionRequestStatus.PENDING.name
             ) {
-                throw IllegalStateException("There is no pending extension request you can approve.")
+                throw IllegalStateException(
+                    "There is no pending extension request you can approve."
+                )
             }
 
             if (booking.getString("actualVacatedDate").orEmpty().isNotBlank()) {
                 throw IllegalStateException("The bed has already been released.")
             }
 
-            val proposedDate = booking.getString("requestedExtensionMoveOutDate").orEmpty()
+            val proposedDate =
+                booking.getString("requestedExtensionMoveOutDate").orEmpty()
             val newMoveOutDate = parseDate(proposedDate, "extension date")
-            val now = Timestamp.now()
+            val currentApprovedDate = parseDate(
+                booking.getString("approvedMoveOutDate").orEmpty(),
+                "approved move-out date"
+            )
+
+            if (!newMoveOutDate.isAfter(currentApprovedDate)) {
+                throw IllegalStateException(
+                    "The extension date must be later than the currently approved move-out date."
+                )
+            }
 
             val bedRef = bedReference(
                 booking.getString("propertyId").orEmpty(),
@@ -574,22 +768,31 @@ class BookingRepository(
                 bed.getString("activeBookingId") != bookingId ||
                 bed.getString("status") != "OCCUPIED"
             ) {
-                throw IllegalStateException("The bed is no longer occupied by this booking.")
+                throw IllegalStateException(
+                    "The bed is no longer occupied by this booking."
+                )
             }
 
             val availableFrom = newMoveOutDate.plusDays(1).toString()
+            val now = Timestamp.now()
 
-            transaction.update(bookingRef, mapOf(
-                "approvedMoveOutDate" to proposedDate,
-                "bedAvailableFrom" to availableFrom,
-                "extensionRequestStatus" to ExtensionRequestStatus.APPROVED.name,
-                "extensionApprovedAt" to now,
-                "updatedAt" to now
-            ))
-            transaction.update(bedRef, mapOf(
-                "expectedAvailableDate" to availableFrom,
-                "updatedAt" to now
-            ))
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "approvedMoveOutDate" to proposedDate,
+                    "bedAvailableFrom" to availableFrom,
+                    "extensionRequestStatus" to ExtensionRequestStatus.APPROVED.name,
+                    "extensionApprovedAt" to now,
+                    "updatedAt" to now
+                )
+            )
+            transaction.update(
+                bedRef,
+                mapOf(
+                    "expectedAvailableDate" to availableFrom,
+                    "updatedAt" to now
+                )
+            )
             true
         }.await()
     }
@@ -605,22 +808,27 @@ class BookingRepository(
                 booking.getString("ownerId") != ownerUid ||
                 booking.getString("extensionRequestStatus") != ExtensionRequestStatus.PENDING.name
             ) {
-                throw IllegalStateException("There is no pending extension request you can reject.")
+                throw IllegalStateException(
+                    "There is no pending extension request you can reject."
+                )
             }
 
-            transaction.update(bookingRef, mapOf(
-                "extensionRequestStatus" to ExtensionRequestStatus.REJECTED.name,
-                "requestedExtensionMoveOutDate" to "",
-                "requestedExtensionDays" to 0,
-                "extensionRequestedAt" to FieldValue.delete(),
-                "updatedAt" to Timestamp.now()
-            ))
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "extensionRequestStatus" to ExtensionRequestStatus.REJECTED.name,
+                    "requestedExtensionMoveOutDate" to "",
+                    "requestedExtensionDays" to 0,
+                    "extensionRequestedAt" to FieldValue.delete(),
+                    "updatedAt" to Timestamp.now()
+                )
+            )
             true
         }.await()
     }
 
     // ---------------------------------------------------------
-    // OWNER: CONFIRM EARLY VACANCY
+    // OWNER: CONFIRM ACTUAL VACANCY / EARLY VACANCY
     // ---------------------------------------------------------
 
     suspend fun confirmStudentVacated(
@@ -629,6 +837,13 @@ class BookingRepository(
     ) {
         val ownerUid = verifyOwner()
         val vacatedDate = parseDate(actualVacatedDate, "vacancy date")
+
+        if (vacatedDate.isAfter(LocalDate.now())) {
+            throw IllegalStateException(
+                "You can only confirm a vacancy that has already happened."
+            )
+        }
+
         val bookingRef = bookingReference(bookingId)
 
         firestore.runTransaction { transaction ->
@@ -638,11 +853,29 @@ class BookingRepository(
                 booking.getString("ownerId") != ownerUid ||
                 booking.getString("status") != BookingStatus.APPROVED.name
             ) {
-                throw IllegalStateException("This is not an active booking owned by you.")
+                throw IllegalStateException(
+                    "This is not an active booking owned by you."
+                )
             }
 
             if (booking.getString("actualVacatedDate").orEmpty().isNotBlank()) {
                 throw IllegalStateException("Vacancy has already been confirmed.")
+            }
+
+            val approvedMoveOutDate =
+                booking.getString("approvedMoveOutDate").orEmpty()
+
+            if (approvedMoveOutDate.isNotBlank()) {
+                val approvedDate = parseDate(
+                    approvedMoveOutDate,
+                    "approved move-out date"
+                )
+
+                if (vacatedDate.isAfter(approvedDate)) {
+                    throw IllegalStateException(
+                        "The confirmed vacancy date cannot be later than the approved move-out date."
+                    )
+                }
             }
 
             val bedRef = bedReference(
@@ -656,24 +889,31 @@ class BookingRepository(
                 bed.getString("activeBookingId") != bookingId ||
                 bed.getString("status") != "OCCUPIED"
             ) {
-                throw IllegalStateException("This bed is not occupied by this booking.")
+                throw IllegalStateException(
+                    "This bed is not occupied by this booking."
+                )
             }
 
             val now = Timestamp.now()
             val availableFrom = vacatedDate.plusDays(1).toString()
 
-            transaction.update(bookingRef, mapOf(
-                "actualVacatedDate" to vacatedDate.toString(),
-                "earlyVacancyConfirmedAt" to now,
-                "bedAvailableFrom" to availableFrom,
-                "status" to BookingStatus.COMPLETED.name,
-                "updatedAt" to now
-            ))
-
-            transaction.update(bedRef, mapOf(
-                "expectedAvailableDate" to availableFrom,
-                "updatedAt" to now
-            ))
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "actualVacatedDate" to vacatedDate.toString(),
+                    "earlyVacancyConfirmedAt" to now,
+                    "bedAvailableFrom" to availableFrom,
+                    "status" to BookingStatus.COMPLETED.name,
+                    "updatedAt" to now
+                )
+            )
+            transaction.update(
+                bedRef,
+                mapOf(
+                    "expectedAvailableDate" to availableFrom,
+                    "updatedAt" to now
+                )
+            )
             true
         }.await()
     }
@@ -693,7 +933,9 @@ class BookingRepository(
         val moveIn = parseDate(requestedMoveInDate, "preferred move-in date")
 
         if (moveIn.isBefore(LocalDate.now())) {
-            throw IllegalStateException("Preferred move-in date cannot be in the past.")
+            throw IllegalStateException(
+                "Preferred move-in date cannot be in the past."
+            )
         }
 
         val user = auth.currentUser
@@ -730,43 +972,52 @@ class BookingRepository(
             }
 
             if (bed.getString("status") != "OCCUPIED") {
-                throw IllegalStateException("This bed is not currently occupied. Check its current availability.")
+                throw IllegalStateException(
+                    "This bed is not currently occupied. Check its current availability."
+                )
             }
 
-            val expectedDate = bed.getString("expectedAvailableDate").orEmpty()
+            val expectedDate =
+                bed.getString("expectedAvailableDate").orEmpty()
+
             if (expectedDate.isBlank()) {
-                throw IllegalStateException("The owner has not confirmed an expected availability date for this bed yet.")
+                throw IllegalStateException(
+                    "The owner has not confirmed an expected availability date for this bed yet."
+                )
             }
 
             val now = Timestamp.now()
 
-            transaction.set(inquiryRef, mapOf(
-                "studentId" to studentUid,
-                "studentName" to studentName,
-                "studentEmail" to user.email.orEmpty(),
-                "studentPhone" to profile.getString("phoneNumber").orEmpty(),
-                "ownerId" to ownerUid,
-                "propertyId" to propertyId,
-                "propertyName" to property.getString("propertyName").orEmpty(),
-                "roomId" to roomId,
-                "roomNumber" to room.getString("roomNumber").orEmpty(),
-                "bedId" to bedId,
-                "bedNumber" to bed.getString("bedNumber").orEmpty(),
-                "requestedMoveInDate" to moveIn.toString(),
-                "expectedAvailableDate" to expectedDate,
-                "message" to message.trim(),
-                "status" to BedInquiryStatus.PENDING.name,
-                "ownerReply" to "",
-                "createdAt" to now,
-                "updatedAt" to now
-            ))
+            transaction.set(
+                inquiryRef,
+                mapOf(
+                    "studentId" to studentUid,
+                    "studentName" to studentName,
+                    "studentEmail" to user.email.orEmpty(),
+                    "studentPhone" to profile.getString("phoneNumber").orEmpty(),
+                    "ownerId" to ownerUid,
+                    "propertyId" to propertyId,
+                    "propertyName" to property.getString("propertyName").orEmpty(),
+                    "roomId" to roomId,
+                    "roomNumber" to room.getString("roomNumber").orEmpty(),
+                    "bedId" to bedId,
+                    "bedNumber" to bed.getString("bedNumber").orEmpty(),
+                    "requestedMoveInDate" to moveIn.toString(),
+                    "expectedAvailableDate" to expectedDate,
+                    "message" to message.trim(),
+                    "status" to BedInquiryStatus.PENDING.name,
+                    "ownerReply" to "",
+                    "createdAt" to now,
+                    "updatedAt" to now
+                )
+            )
 
             inquiryRef.id
         }.await()
     }
 
     // ---------------------------------------------------------
-    // OWNER: OBSERVE INQUIRIES FOR A PARTICULAR BED
+    // OWNER: OBSERVE INQUIRIES FOR ONE BED
     // ---------------------------------------------------------
 
     fun observeBedInquiries(
@@ -775,48 +1026,52 @@ class BookingRepository(
         bedId: String
     ): Flow<List<BedInquiry>> = callbackFlow {
         val uid = currentUid()
-        var registration: ListenerRegistration? = null
 
-        registration = firestore.collection("bedInquiries")
-            .whereEqualTo("ownerId", uid)
-            .whereEqualTo("propertyId", propertyId)
-            .whereEqualTo("roomId", roomId)
-            .whereEqualTo("bedId", bedId)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    close(error)
-                    return@addSnapshotListener
+        val registration: ListenerRegistration =
+            firestore.collection("bedInquiries")
+                .whereEqualTo("ownerId", uid)
+                .whereEqualTo("propertyId", propertyId)
+                .whereEqualTo("roomId", roomId)
+                .whereEqualTo("bedId", bedId)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+
+                    val inquiries = snapshot?.documents.orEmpty().map { doc ->
+                        BedInquiry(
+                            id = doc.id,
+                            studentId = doc.getString("studentId").orEmpty(),
+                            studentName = doc.getString("studentName").orEmpty(),
+                            studentEmail = doc.getString("studentEmail").orEmpty(),
+                            studentPhone = doc.getString("studentPhone").orEmpty(),
+                            ownerId = doc.getString("ownerId").orEmpty(),
+                            propertyId = doc.getString("propertyId").orEmpty(),
+                            propertyName = doc.getString("propertyName").orEmpty(),
+                            roomId = doc.getString("roomId").orEmpty(),
+                            roomNumber = doc.getString("roomNumber").orEmpty(),
+                            bedId = doc.getString("bedId").orEmpty(),
+                            bedNumber = doc.getString("bedNumber").orEmpty(),
+                            requestedMoveInDate =
+                                doc.getString("requestedMoveInDate").orEmpty(),
+                            expectedAvailableDate =
+                                doc.getString("expectedAvailableDate").orEmpty(),
+                            message = doc.getString("message").orEmpty(),
+                            status = doc.getString("status")
+                                ?: BedInquiryStatus.PENDING.name,
+                            ownerReply = doc.getString("ownerReply").orEmpty(),
+                            createdAt = doc.getTimestamp("createdAt"),
+                            updatedAt = doc.getTimestamp("updatedAt")
+                        )
+                    }.sortedByDescending {
+                        it.createdAt?.toDate()?.time ?: 0L
+                    }
+
+                    trySend(inquiries)
                 }
 
-                val inquiries = snapshot?.documents.orEmpty().map { doc ->
-                    BedInquiry(
-                        id = doc.id,
-                        studentId = doc.getString("studentId").orEmpty(),
-                        studentName = doc.getString("studentName").orEmpty(),
-                        studentEmail = doc.getString("studentEmail").orEmpty(),
-                        studentPhone = doc.getString("studentPhone").orEmpty(),
-                        ownerId = doc.getString("ownerId").orEmpty(),
-                        propertyId = doc.getString("propertyId").orEmpty(),
-                        propertyName = doc.getString("propertyName").orEmpty(),
-                        roomId = doc.getString("roomId").orEmpty(),
-                        roomNumber = doc.getString("roomNumber").orEmpty(),
-                        bedId = doc.getString("bedId").orEmpty(),
-                        bedNumber = doc.getString("bedNumber").orEmpty(),
-                        requestedMoveInDate = doc.getString("requestedMoveInDate").orEmpty(),
-                        message = doc.getString("message").orEmpty(),
-                        status = doc.getString("status") ?: BedInquiryStatus.PENDING.name,
-                        ownerReply = doc.getString("ownerReply").orEmpty(),
-                        createdAt = doc.getTimestamp("createdAt"),
-                        updatedAt = doc.getTimestamp("updatedAt")
-                    )
-                }.sortedByDescending {
-                    it.createdAt?.toDate()?.time ?: 0L
-                }
-
-                trySend(inquiries)
-            }
-
-        awaitClose { registration?.remove() }
+        awaitClose { registration.remove() }
     }
 
     // ---------------------------------------------------------
@@ -834,21 +1089,66 @@ class BookingRepository(
         firestore.runTransaction { transaction ->
             val inquiry = transaction.get(inquiryRef)
 
-            if (!inquiry.exists() || inquiry.getString("ownerId") != ownerUid) {
+            if (!inquiry.exists() ||
+                inquiry.getString("ownerId") != ownerUid
+            ) {
                 throw IllegalStateException("You cannot manage this inquiry.")
             }
 
-            transaction.update(inquiryRef, mapOf(
-                "status" to status.name,
-                "ownerReply" to ownerReply.trim(),
-                "updatedAt" to Timestamp.now()
-            ))
+            val propertyId = inquiry.getString("propertyId").orEmpty()
+            val roomId = inquiry.getString("roomId").orEmpty()
+            val bedId = inquiry.getString("bedId").orEmpty()
+
+            if (propertyId.isBlank() || roomId.isBlank() || bedId.isBlank()) {
+                throw IllegalStateException("This inquiry has invalid bed details.")
+            }
+
+            val propertyRef = firestore.collection("properties")
+                .document(propertyId)
+            val roomRef = propertyRef.collection("rooms").document(roomId)
+            val bedRef = bedReference(propertyId, roomId, bedId)
+
+            val property = transaction.get(propertyRef)
+            val room = transaction.get(roomRef)
+            val bed = transaction.get(bedRef)
+
+            if (!property.exists() ||
+                !room.exists() ||
+                !bed.exists() ||
+                property.getString("ownerUid") != ownerUid ||
+                room.getString("ownerUid") != ownerUid ||
+                bed.getString("ownerUid") != ownerUid
+            ) {
+                throw IllegalStateException(
+                    "This inquiry is not linked to a bed you own."
+                )
+            }
+
+            val currentStatus = inquiry.getString("status")
+                ?: BedInquiryStatus.PENDING.name
+
+            if (currentStatus == BedInquiryStatus.CLOSED.name &&
+                status != BedInquiryStatus.CLOSED
+            ) {
+                throw IllegalStateException(
+                    "A closed inquiry cannot be reopened."
+                )
+            }
+
+            transaction.update(
+                inquiryRef,
+                mapOf(
+                    "status" to status.name,
+                    "ownerReply" to ownerReply.trim(),
+                    "updatedAt" to Timestamp.now()
+                )
+            )
             true
         }.await()
     }
 
     // ---------------------------------------------------------
-    // STUDENT: CANCEL A PENDING BOOKING
+    // STUDENT: CANCEL PENDING BOOKING
     // ---------------------------------------------------------
 
     suspend fun cancelBooking(bookingId: String) {
@@ -862,7 +1162,9 @@ class BookingRepository(
                 booking.getString("studentId") != studentUid ||
                 booking.getString("status") != BookingStatus.PENDING.name
             ) {
-                throw IllegalStateException("Only your pending booking can be cancelled.")
+                throw IllegalStateException(
+                    "Only your pending booking can be cancelled."
+                )
             }
 
             val bedRef = bedReference(
@@ -877,21 +1179,30 @@ class BookingRepository(
                 bed.getString("activeBookingId") != bookingId ||
                 bed.getString("lockedByStudentId") != studentUid
             ) {
-                throw IllegalStateException("This bed is no longer locked for your booking.")
+                throw IllegalStateException(
+                    "This bed is no longer locked for your booking."
+                )
             }
 
             val now = Timestamp.now()
-            transaction.update(bookingRef, mapOf(
-                "status" to BookingStatus.CANCELLED.name,
-                "updatedAt" to now
-            ))
-            transaction.update(bedRef, mapOf(
-                "status" to "AVAILABLE",
-                "activeBookingId" to FieldValue.delete(),
-                "lockedByStudentId" to FieldValue.delete(),
-                "expectedAvailableDate" to "",
-                "updatedAt" to now
-            ))
+
+            transaction.update(
+                bookingRef,
+                mapOf(
+                    "status" to BookingStatus.CANCELLED.name,
+                    "updatedAt" to now
+                )
+            )
+            transaction.update(
+                bedRef,
+                mapOf(
+                    "status" to "AVAILABLE",
+                    "activeBookingId" to FieldValue.delete(),
+                    "lockedByStudentId" to FieldValue.delete(),
+                    "expectedAvailableDate" to "",
+                    "updatedAt" to now
+                )
+            )
             true
         }.await()
     }

@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -34,6 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.splitstay.app.booking.data.BedInquiry
+import com.splitstay.app.booking.data.BedInquiryStatus
+import com.splitstay.app.booking.data.Booking
+import com.splitstay.app.booking.data.BookingStatus
+import com.splitstay.app.booking.data.ExtensionRequestStatus
+import com.splitstay.app.booking.data.MoveOutRequestStatus
+import com.splitstay.app.booking.presentation.BookingViewModel
 import com.splitstay.app.property.data.PropertyListing
 import com.splitstay.app.room.data.Bed
 import com.splitstay.app.room.data.BedDraft
@@ -48,10 +55,12 @@ fun OwnerRoomBedManagementScreen(
     propertiesLoading: Boolean,
     propertiesError: String?,
     roomBedViewModel: RoomBedViewModel,
+    bookingViewModel: BookingViewModel,
     onBack: () -> Unit
 ) {
     var selectedProperty by remember { mutableStateOf<PropertyListing?>(null) }
     var selectedRoom by remember { mutableStateOf<Room?>(null) }
+    var selectedBed by remember { mutableStateOf<Bed?>(null) }
 
     val rooms by roomBedViewModel.rooms.collectAsState()
     val beds by roomBedViewModel.beds.collectAsState()
@@ -60,6 +69,8 @@ fun OwnerRoomBedManagementScreen(
     val error by roomBedViewModel.error.collectAsState()
     val message by roomBedViewModel.message.collectAsState()
 
+    val bookingState by bookingViewModel.uiState.collectAsState()
+
     var showRoomDialog by remember { mutableStateOf(false) }
     var editingRoom by remember { mutableStateOf<Room?>(null) }
     var showBedDialog by remember { mutableStateOf(false) }
@@ -67,6 +78,7 @@ fun OwnerRoomBedManagementScreen(
     LaunchedEffect(selectedProperty?.id) {
         selectedProperty?.let {
             selectedRoom = null
+            selectedBed = null
             roomBedViewModel.observeRooms(it.id)
         }
     }
@@ -79,15 +91,52 @@ fun OwnerRoomBedManagementScreen(
         }
     }
 
+    LaunchedEffect(
+        selectedBed?.id,
+        selectedRoom?.id,
+        selectedProperty?.id
+    ) {
+        val property = selectedProperty
+        val room = selectedRoom
+        val bed = selectedBed
+
+        if (property != null && room != null && bed != null) {
+            bookingViewModel.observeBedInquiries(
+                propertyId = property.id,
+                roomId = room.id,
+                bedId = bed.id
+            )
+        }
+    }
+
+    val bedBookings = remember(
+        bookingState.bookings,
+        selectedProperty?.id,
+        selectedRoom?.id,
+        selectedBed?.id
+    ) {
+        bookingState.bookings.filter { booking ->
+            booking.propertyId == selectedProperty?.id &&
+                    booking.roomId == selectedRoom?.id &&
+                    booking.bedId == selectedBed?.id &&
+                    booking.status == BookingStatus.APPROVED.name
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
                         when {
-                            selectedRoom != null -> "Room ${selectedRoom?.roomNumber}"
-                            selectedProperty != null -> "Rooms & Beds"
-                            else -> "Room & Bed Management"
+                            selectedBed != null ->
+                                "Bed ${selectedBed?.bedNumber}"
+                            selectedRoom != null ->
+                                "Room ${selectedRoom?.roomNumber}"
+                            selectedProperty != null ->
+                                "Rooms & Beds"
+                            else ->
+                                "Room & Bed Management"
                         }
                     )
                 },
@@ -95,6 +144,7 @@ fun OwnerRoomBedManagementScreen(
                     TextButton(
                         onClick = {
                             when {
+                                selectedBed != null -> selectedBed = null
                                 selectedRoom != null -> selectedRoom = null
                                 selectedProperty != null -> selectedProperty = null
                                 else -> onBack()
@@ -154,10 +204,7 @@ fun OwnerRoomBedManagementScreen(
                                             property.propertyName,
                                             style = MaterialTheme.typography.titleMedium
                                         )
-                                        Text(
-                                            property.city,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
+                                        Text(property.city)
                                         Text(
                                             property.address,
                                             style = MaterialTheme.typography.bodySmall
@@ -195,9 +242,7 @@ fun OwnerRoomBedManagementScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(rooms, key = { it.id }) { room ->
-                                Card(
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
+                                Card(modifier = Modifier.fillMaxWidth()) {
                                     Column(
                                         modifier = Modifier.padding(14.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -208,6 +253,7 @@ fun OwnerRoomBedManagementScreen(
                                         )
                                         Text("${room.roomType} • ${room.floor}")
                                         Text("Capacity: ${room.capacity}")
+
                                         if (room.description.isNotBlank()) {
                                             Text(room.description)
                                         }
@@ -220,6 +266,7 @@ fun OwnerRoomBedManagementScreen(
                                             ) {
                                                 Text("Manage beds")
                                             }
+
                                             OutlinedButton(
                                                 onClick = {
                                                     editingRoom = room
@@ -228,6 +275,7 @@ fun OwnerRoomBedManagementScreen(
                                             ) {
                                                 Text("Edit")
                                             }
+
                                             TextButton(
                                                 onClick = {
                                                     selectedProperty?.let {
@@ -249,8 +297,86 @@ fun OwnerRoomBedManagementScreen(
                     }
                 }
 
+                selectedBed != null -> {
+                    val bed = selectedBed!!
+                    val room = selectedRoom!!
+
+                    Text(
+                        "${selectedProperty?.propertyName} • Room ${room.roomNumber}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "Bed ${bed.bedNumber}",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Text("Status: ${bed.status}")
+                    Text("Monthly rent: ₹${bed.monthlyRent.toInt()}")
+
+                    if (bed.expectedAvailableDate.isNotBlank()) {
+                        Text("Expected availability: ${bed.expectedAvailableDate}")
+                    }
+
+                    Text(
+                        "Current Occupant Requests",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    if (bedBookings.isEmpty()) {
+                        Text("No active approved booking for this bed.")
+                    } else {
+                        bedBookings.forEach { booking ->
+                            CurrentOccupantRequestCard(booking)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        "New Bed Requests",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "These are inquiries only. They do not reserve or lock this bed.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    when {
+                        bookingState.isLoadingInquiries -> {
+                            CircularProgressIndicator()
+                        }
+
+                        bookingState.inquiryError != null -> {
+                            Text(
+                                bookingState.inquiryError.orEmpty(),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        bookingState.bedInquiries.isEmpty() -> {
+                            Text("No student inquiries for this bed yet.")
+                        }
+
+                        else -> {
+                            bookingState.bedInquiries.forEach { inquiry ->
+                                BedInquiryCard(
+                                    inquiry = inquiry,
+                                    isSubmitting = bookingState.isSubmitting,
+                                    onUpdate = { status, reply ->
+                                        bookingViewModel.updateBedInquiry(
+                                            inquiryId = inquiry.id,
+                                            status = status,
+                                            ownerReply = reply
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 else -> {
                     val room = selectedRoom!!
+
                     Text(
                         selectedProperty?.propertyName.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium
@@ -280,6 +406,7 @@ fun OwnerRoomBedManagementScreen(
                             items(beds, key = { it.id }) { bed ->
                                 BedManagementCard(
                                     bed = bed,
+                                    onOpen = { selectedBed = bed },
                                     onStatusChange = { status ->
                                         selectedProperty?.let {
                                             roomBedViewModel.updateBedStatus(
@@ -309,16 +436,14 @@ fun OwnerRoomBedManagementScreen(
             if (error != null) {
                 Text(
                     text = error.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
+                    color = MaterialTheme.colorScheme.error
                 )
             }
 
             if (message != null) {
                 Text(
                     text = message.orEmpty(),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -368,6 +493,142 @@ fun OwnerRoomBedManagementScreen(
 }
 
 @Composable
+private fun CurrentOccupantRequestCard(
+    booking: Booking
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                booking.studentName.ifBlank { "Current student" },
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text("Move-in: ${booking.moveInDate}")
+
+            if (booking.moveOutRequestStatus == MoveOutRequestStatus.PENDING.name) {
+                Text("Move-out request: ${booking.requestedMoveOutDate} • Pending")
+            } else if (booking.moveOutRequestStatus == MoveOutRequestStatus.APPROVED.name) {
+                Text("Approved move-out: ${booking.approvedMoveOutDate}")
+            }
+
+            if (booking.extensionRequestStatus == ExtensionRequestStatus.PENDING.name) {
+                Text(
+                    "Extension request: ${booking.requestedExtensionMoveOutDate} " +
+                            "(${booking.requestedExtensionDays} additional days) • Pending"
+                )
+            } else if (booking.extensionRequestStatus == ExtensionRequestStatus.APPROVED.name) {
+                Text("Extension approved. New move-out: ${booking.approvedMoveOutDate}")
+            }
+
+            if (booking.bedAvailableFrom.isNotBlank()) {
+                Text("Bed available from: ${booking.bedAvailableFrom}")
+            }
+
+            Text("Student contact: ${booking.studentPhone.ifBlank { "Not provided" }}")
+            Text(
+                "Use Booking Requests to approve or reject move-out and extension requests.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun BedInquiryCard(
+    inquiry: BedInquiry,
+    isSubmitting: Boolean,
+    onUpdate: (BedInquiryStatus, String) -> Unit
+) {
+    var reply by remember(inquiry.id, inquiry.ownerReply) {
+        mutableStateOf(inquiry.ownerReply)
+    }
+    var showReplyField by remember(inquiry.id) {
+        mutableStateOf(false)
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                inquiry.studentName.ifBlank { "Student" },
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text("Preferred move-in: ${inquiry.requestedMoveInDate}")
+            Text("Expected bed availability: ${inquiry.expectedAvailableDate}")
+            Text("Phone: ${inquiry.studentPhone.ifBlank { "Not provided" }}")
+            Text("Email: ${inquiry.studentEmail.ifBlank { "Not provided" }}")
+
+            if (inquiry.message.isNotBlank()) {
+                Text("Message: ${inquiry.message}")
+            }
+
+            Text("Status: ${inquiry.status}")
+
+            if (inquiry.ownerReply.isNotBlank()) {
+                Text("Your reply: ${inquiry.ownerReply}")
+            }
+
+            if (inquiry.status != BedInquiryStatus.CLOSED.name) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (inquiry.status == BedInquiryStatus.PENDING.name) {
+                        OutlinedButton(
+                            enabled = !isSubmitting,
+                            onClick = {
+                                onUpdate(BedInquiryStatus.VIEWED, inquiry.ownerReply)
+                            }
+                        ) {
+                            Text("Mark viewed")
+                        }
+                    }
+
+                    OutlinedButton(
+                        enabled = !isSubmitting,
+                        onClick = { showReplyField = !showReplyField }
+                    ) {
+                        Text(if (showReplyField) "Hide reply" else "Reply")
+                    }
+
+                    TextButton(
+                        enabled = !isSubmitting,
+                        onClick = {
+                            onUpdate(BedInquiryStatus.CLOSED, inquiry.ownerReply)
+                        }
+                    ) {
+                        Text("Close")
+                    }
+                }
+            }
+
+            if (showReplyField) {
+                OutlinedTextField(
+                    value = reply,
+                    onValueChange = { reply = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Reply to student") },
+                    minLines = 2
+                )
+
+                Button(
+                    enabled = !isSubmitting && reply.isNotBlank(),
+                    onClick = {
+                        onUpdate(BedInquiryStatus.RESPONDED, reply.trim())
+                        showReplyField = false
+                    }
+                ) {
+                    Text("Send reply")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun RoomEditorDialog(
     room: Room?,
     saving: Boolean,
@@ -395,9 +656,7 @@ private fun RoomEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (room == null) "Add room" else "Edit room") },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = roomNumber,
                     onValueChange = { roomNumber = it },
@@ -428,11 +687,8 @@ private fun RoomEditorDialog(
                     onValueChange = { description = it },
                     label = { Text("Description") }
                 )
-                if (validationError != null) {
-                    Text(
-                        validationError.orEmpty(),
-                        color = MaterialTheme.colorScheme.error
-                    )
+                validationError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -485,9 +741,7 @@ private fun BedEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add bed") },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = bedNumber,
                     onValueChange = { bedNumber = it },
@@ -500,11 +754,8 @@ private fun BedEditorDialog(
                     label = { Text("Monthly rent (₹)") },
                     singleLine = true
                 )
-                if (validationError != null) {
-                    Text(
-                        validationError.orEmpty(),
-                        color = MaterialTheme.colorScheme.error
-                    )
+                validationError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -540,6 +791,7 @@ private fun BedEditorDialog(
 @Composable
 private fun BedManagementCard(
     bed: Bed,
+    onOpen: () -> Unit,
     onStatusChange: (BedStatus) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -561,10 +813,20 @@ private fun BedManagementCard(
             Text("Monthly rent: ₹${bed.monthlyRent.toInt()}")
             Text("Status: ${status.name.replace('_', ' ')}")
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(onClick = { menuExpanded = true }) {
+            if (bed.expectedAvailableDate.isNotBlank()) {
+                Text("Expected availability: ${bed.expectedAvailableDate}")
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpen) {
+                    Text("Open bed")
+                }
+
+                OutlinedButton(
+                    onClick = { menuExpanded = true },
+                    enabled = status == BedStatus.AVAILABLE ||
+                            status == BedStatus.NOTICE
+                ) {
                     Text("Change status")
                 }
 
@@ -585,7 +847,10 @@ private fun BedManagementCard(
                     }
                 }
 
-                TextButton(onClick = onDelete) {
+                TextButton(
+                    onClick = onDelete,
+                    enabled = status == BedStatus.AVAILABLE
+                ) {
                     Text("Delete")
                 }
             }

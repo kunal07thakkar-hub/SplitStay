@@ -1,3 +1,4 @@
+
 package com.splitstay.app.booking.data
 
 import com.google.firebase.Timestamp
@@ -17,16 +18,20 @@ data class BedInquiry(
     val studentPhone: String = "",
 
     val ownerId: String = "",
+
     val propertyId: String = "",
     val propertyName: String = "",
+
     val roomId: String = "",
     val roomNumber: String = "",
+
     val bedId: String = "",
     val bedNumber: String = "",
 
     val requestedMoveInDate: String = "",
-    val message: String = "",
+    val expectedAvailableDate: String = "",
 
+    val message: String = "",
     val status: String = BedInquiryStatus.PENDING.name,
     val ownerReply: String = "",
 

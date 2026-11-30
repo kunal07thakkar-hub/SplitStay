@@ -1,3 +1,4 @@
+
 package com.splitstay.app.navigation
 
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +29,10 @@ fun NavGraphBuilder.studentNavGraph(
 ) {
     navigation<StudentGraph>(startDestination = StudentHome) {
 
+        // -----------------------------------------------------
+        // STUDENT DASHBOARD
+        // -----------------------------------------------------
+
         composable<StudentHome> {
             val profile by authViewModel.studentProfile.collectAsState()
             val isLoading by authViewModel.isStudentProfileLoading.collectAsState()
@@ -42,19 +47,35 @@ fun NavGraphBuilder.studentNavGraph(
                 studentName = profile?.fullName ?: "Student",
                 isLoading = isLoading,
                 errorMessage = errorMessage,
-                onRetry = { authViewModel.loadStudentProfile() },
-                onSearchClick = { navController.navigate(StudentExplore) },
-                onBookingsClick = { navController.navigate(StudentBookings) },
+                onRetry = {
+                    authViewModel.loadStudentProfile()
+                },
+                onSearchClick = {
+                    navController.navigate(StudentExplore)
+                },
+                onBookingsClick = {
+                    navController.navigate(StudentBookings)
+                },
                 onProfileClick = {}
             )
         }
 
+        // -----------------------------------------------------
+        // STUDENT BOOKINGS
+        // -----------------------------------------------------
+
         composable<StudentBookings> {
             StudentBookingsScreen(
                 viewModel = bookingViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = {
+                    navController.popBackStack()
+                }
             )
         }
+
+        // -----------------------------------------------------
+        // EXPLORE PROPERTIES
+        // -----------------------------------------------------
 
         composable<StudentExplore> {
             val properties by propertyViewModel.studentProperties.collectAsState()
@@ -69,13 +90,23 @@ fun NavGraphBuilder.studentNavGraph(
                 properties = properties,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
-                onRetry = { propertyViewModel.retryStudentLoading() },
-                onBack = { navController.popBackStack() },
+                onRetry = {
+                    propertyViewModel.retryStudentLoading()
+                },
+                onBack = {
+                    navController.popBackStack()
+                },
                 onPropertyClick = { propertyId ->
-                    navController.navigate(StudentPropertyDetails(propertyId))
+                    navController.navigate(
+                        StudentPropertyDetails(propertyId)
+                    )
                 }
             )
         }
+
+        // -----------------------------------------------------
+        // PROPERTY DETAILS
+        // -----------------------------------------------------
 
         composable<StudentPropertyDetails> { entry ->
             val route = entry.toRoute<StudentPropertyDetails>()
@@ -91,16 +122,27 @@ fun NavGraphBuilder.studentNavGraph(
                 property = selectedProperty,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
-                onBack = { navController.popBackStack() },
-                onRetry = { propertyViewModel.retryStudentLoading() },
+                onBack = {
+                    navController.popBackStack()
+                },
+                onRetry = {
+                    propertyViewModel.retryStudentLoading()
+                },
                 onViewRooms = {
-                    navController.navigate(StudentRooms(route.propertyId))
+                    navController.navigate(
+                        StudentRooms(route.propertyId)
+                    )
                 }
             )
         }
 
+        // -----------------------------------------------------
+        // PROPERTY ROOMS
+        // -----------------------------------------------------
+
         composable<StudentRooms> { entry ->
             val route = entry.toRoute<StudentRooms>()
+
             val properties by propertyViewModel.studentProperties.collectAsState()
             val rooms by roomBedViewModel.studentRooms.collectAsState()
             val isLoading by roomBedViewModel.isStudentLoading.collectAsState()
@@ -111,32 +153,48 @@ fun NavGraphBuilder.studentNavGraph(
             }
 
             LaunchedEffect(route.propertyId) {
-                roomBedViewModel.observeStudentRooms(route.propertyId)
+                roomBedViewModel.observeStudentRooms(
+                    route.propertyId
+                )
             }
 
             StudentRoomsScreen(
-                propertyName = selectedProperty?.propertyName ?: "Property rooms",
+                propertyName = selectedProperty?.propertyName
+                    ?: "Property rooms",
                 rooms = rooms,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
                 onRetry = {
-                    roomBedViewModel.retryStudentRooms(route.propertyId)
+                    roomBedViewModel.retryStudentRooms(
+                        route.propertyId
+                    )
                 },
-                onBack = { navController.popBackStack() },
+                onBack = {
+                    navController.popBackStack()
+                },
                 onRoomClick = { roomId ->
                     navController.navigate(
-                        StudentBeds(route.propertyId, roomId)
+                        StudentBeds(
+                            route.propertyId,
+                            roomId
+                        )
                     )
                 }
             )
         }
 
+        // -----------------------------------------------------
+        // STUDENT BED AVAILABILITY + BOOKING + INQUIRIES
+        // -----------------------------------------------------
+
         composable<StudentBeds> { entry ->
             val route = entry.toRoute<StudentBeds>()
+
             val rooms by roomBedViewModel.studentRooms.collectAsState()
             val beds by roomBedViewModel.studentBeds.collectAsState()
             val isLoading by roomBedViewModel.isStudentLoading.collectAsState()
             val errorMessage by roomBedViewModel.studentError.collectAsState()
+
             val bookingState by bookingViewModel.uiState.collectAsState()
 
             val selectedRoom = rooms.firstOrNull {
@@ -153,20 +211,29 @@ fun NavGraphBuilder.studentNavGraph(
             StudentBedsScreen(
                 propertyId = route.propertyId,
                 roomId = route.roomId,
-                roomNumber = selectedRoom?.roomNumber ?: "Selected room",
+                roomNumber = selectedRoom?.roomNumber
+                    ?: "Selected room",
+
                 beds = beds,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
+
                 onRetry = {
                     roomBedViewModel.retryStudentBeds(
                         route.propertyId,
                         route.roomId
                     )
                 },
-                onBack = { navController.popBackStack() },
+
+                onBack = {
+                    navController.popBackStack()
+                },
+
+                // Normal booking submission
                 isSubmittingBooking = bookingState.isSubmitting,
                 bookingMessage = bookingState.message,
                 bookingError = bookingState.error,
+
                 onRequestBooking = { bedId, moveInDate ->
                     bookingViewModel.requestBooking(
                         propertyId = route.propertyId,
@@ -175,7 +242,33 @@ fun NavGraphBuilder.studentNavGraph(
                         moveInDate = moveInDate
                     )
                 },
+
                 onClearBookingMessages = {
+                    bookingViewModel.clearMessages()
+                },
+
+                // Occupied-bed inquiry submission
+                isSubmittingInquiry = bookingState.isSubmitting,
+                inquiryMessage = bookingState.message,
+                inquiryError = bookingState.error,
+
+                onSubmitBedInquiry = {
+                        propertyId,
+                        roomId,
+                        bedId,
+                        requestedMoveInDate,
+                        message ->
+
+                    bookingViewModel.submitBedInquiry(
+                        propertyId = propertyId,
+                        roomId = roomId,
+                        bedId = bedId,
+                        requestedMoveInDate = requestedMoveInDate,
+                        message = message
+                    )
+                },
+
+                onClearInquiryMessages = {
                     bookingViewModel.clearMessages()
                 }
             )

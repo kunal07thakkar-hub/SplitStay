@@ -1,3 +1,4 @@
+
 package com.splitstay.app.navigation
 
 import androidx.compose.runtime.LaunchedEffect
@@ -107,6 +108,7 @@ fun NavGraphBuilder.ownerNavGraph(
 
             LaunchedEffect(Unit) {
                 propertyViewModel.observeProperties()
+                bookingViewModel.observeOwnerBookings()
             }
 
             OwnerRoomBedManagementScreen(
@@ -114,6 +116,7 @@ fun NavGraphBuilder.ownerNavGraph(
                 propertiesLoading = propertiesLoading,
                 propertiesError = propertiesError,
                 roomBedViewModel = roomBedViewModel,
+                bookingViewModel = bookingViewModel,
                 onBack = { navController.popBackStack() }
             )
         }

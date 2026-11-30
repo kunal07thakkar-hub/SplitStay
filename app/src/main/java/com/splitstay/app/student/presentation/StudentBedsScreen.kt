@@ -1,3 +1,4 @@
+
 package com.splitstay.app.student.presentation
 
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
@@ -29,8 +31,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,13 +61,38 @@ fun StudentBedsScreen(
     bookingMessage: String?,
     bookingError: String?,
     onRequestBooking: (String, String) -> Unit,
-    onClearBookingMessages: () -> Unit
+    onClearBookingMessages: () -> Unit,
+    isSubmittingInquiry: Boolean,
+    inquiryMessage: String?,
+    inquiryError: String?,
+    onSubmitBedInquiry: (String, String, String, String, String) -> Unit,
+    onClearInquiryMessages: () -> Unit
 ) {
     var selectedBed by remember { mutableStateOf<Bed?>(null) }
     var showMoveInPicker by remember { mutableStateOf(false) }
 
+    var inquiryBed by remember { mutableStateOf<Bed?>(null) }
+    var showInquiryDialog by remember { mutableStateOf(false) }
+    var inquiryText by remember { mutableStateOf("") }
+
     val today = LocalDate.now()
-    val datePickerState = rememberDatePickerState(
+
+    val bookingDatePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = today
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val date = Instant.ofEpochMilli(utcTimeMillis)
+                    .atZone(ZoneOffset.UTC)
+                    .toLocalDate()
+                return !date.isBefore(today)
+            }
+        }
+    )
+
+    val inquiryDatePickerState = rememberDatePickerState(
         initialSelectedDateMillis = today
             .atStartOfDay(ZoneOffset.UTC)
             .toInstant()
@@ -88,9 +115,9 @@ fun StudentBedsScreen(
             confirmButton = {
                 TextButton(
                     enabled = !isSubmittingBooking &&
-                            datePickerState.selectedDateMillis != null,
+                            bookingDatePickerState.selectedDateMillis != null,
                     onClick = {
-                        val selectedDate = datePickerState.selectedDateMillis
+                        val selectedDate = bookingDatePickerState.selectedDateMillis
                             ?.let {
                                 Instant.ofEpochMilli(it)
                                     .atZone(ZoneOffset.UTC)
@@ -120,7 +147,7 @@ fun StudentBedsScreen(
         ) {
             Column {
                 Text(
-                    text = "Stay at least 1 month and request for move-out at least 1 month in advance.",
+                    text = "Stay at least 1 month and request move-out at least 1 month in advance.",
                     modifier = Modifier.padding(
                         start = 24.dp,
                         end = 24.dp,
@@ -131,7 +158,7 @@ fun StudentBedsScreen(
                 )
 
                 DatePicker(
-                    state = datePickerState,
+                    state = bookingDatePickerState,
                     title = { Text("Select move-in date") }
                 )
 
@@ -144,6 +171,104 @@ fun StudentBedsScreen(
                     ),
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+        }
+    }
+
+    if (showInquiryDialog && inquiryBed != null) {
+        DatePickerDialog(
+            onDismissRequest = {
+                if (!isSubmittingInquiry) {
+                    showInquiryDialog = false
+                    inquiryBed = null
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isSubmittingInquiry &&
+                            inquiryDatePickerState.selectedDateMillis != null,
+                    onClick = {
+                        val requestedDate = inquiryDatePickerState.selectedDateMillis
+                            ?.let {
+                                Instant.ofEpochMilli(it)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                            }
+
+                        val bed = inquiryBed
+                        if (bed != null && requestedDate != null) {
+                            onSubmitBedInquiry(
+                                propertyId,
+                                roomId,
+                                bed.id,
+                                requestedDate.toString(),
+                                inquiryText.trim()
+                            )
+                        }
+
+                        showInquiryDialog = false
+                        inquiryBed = null
+                        inquiryText = ""
+                    }
+                ) {
+                    Text("Send inquiry")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isSubmittingInquiry,
+                    onClick = {
+                        showInquiryDialog = false
+                        inquiryBed = null
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            Column {
+                Text(
+                    text = "This bed is currently occupied. You can ask the owner about its expected availability. This inquiry does not reserve the bed.",
+                    modifier = Modifier.padding(
+                        start = 24.dp,
+                        end = 24.dp,
+                        top = 16.dp,
+                        bottom = 8.dp
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                DatePicker(
+                    state = inquiryDatePickerState,
+                    title = { Text("When would you like to move in?") }
+                )
+
+                OutlinedTextField(
+                    value = inquiryText,
+                    onValueChange = { inquiryText = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 16.dp),
+                    label = { Text("Message to owner (optional)") },
+                    placeholder = { Text("Ask about availability or details") },
+                    minLines = 2,
+                    maxLines = 4
+                )
+
+                if (isSubmittingInquiry) {
+                    Row(
+                        modifier = Modifier.padding(
+                            horizontal = 24.dp,
+                            vertical = 8.dp
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator()
+                        Text("Sending inquiry...")
+                    }
+                }
             }
         }
     }
@@ -206,13 +331,31 @@ fun StudentBedsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            if (isSubmittingBooking) {
+            inquiryMessage?.let {
+                Text(
+                    text = it,
+                    color = Color(0xFF166534),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            inquiryError?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            if (isSubmittingBooking || isSubmittingInquiry) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CircularProgressIndicator()
-                    Text("Submitting booking request...")
+                    Text("Please wait...")
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -271,15 +414,26 @@ fun StudentBedsScreen(
                         items(items = beds, key = { it.id }) { bed ->
                             BedResultCard(
                                 bed = bed,
-                                enabled = !isSubmittingBooking,
+                                bookingEnabled = !isSubmittingBooking,
+                                inquiryEnabled = !isSubmittingInquiry,
                                 onRequestBooking = {
                                     onClearBookingMessages()
-                                    datePickerState.selectedDateMillis =
+                                    bookingDatePickerState.selectedDateMillis =
                                         today.atStartOfDay(ZoneOffset.UTC)
                                             .toInstant()
                                             .toEpochMilli()
                                     selectedBed = bed
                                     showMoveInPicker = true
+                                },
+                                onInquire = {
+                                    onClearInquiryMessages()
+                                    inquiryDatePickerState.selectedDateMillis =
+                                        today.atStartOfDay(ZoneOffset.UTC)
+                                            .toInstant()
+                                            .toEpochMilli()
+                                    inquiryText = ""
+                                    inquiryBed = bed
+                                    showInquiryDialog = true
                                 }
                             )
                         }
@@ -293,8 +447,10 @@ fun StudentBedsScreen(
 @Composable
 private fun BedResultCard(
     bed: Bed,
-    enabled: Boolean,
-    onRequestBooking: () -> Unit
+    bookingEnabled: Boolean,
+    inquiryEnabled: Boolean,
+    onRequestBooking: () -> Unit,
+    onInquire: () -> Unit
 ) {
     val status = bed.status.uppercase(Locale.ROOT)
 
@@ -366,23 +522,68 @@ private fun BedResultCard(
                 fontWeight = FontWeight.SemiBold
             )
 
-            if (status == BedStatus.AVAILABLE.name) {
-                Spacer(modifier = Modifier.height(8.dp))
+            when (status) {
+                BedStatus.AVAILABLE.name -> {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "This bed is currently marked as available.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onRequestBooking,
+                        enabled = bookingEnabled,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Request Booking")
+                    }
+                }
 
-                Text(
-                    text = "This bed is currently marked as available.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                BedStatus.OCCUPIED.name -> {
+                    if (bed.expectedAvailableDate.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Expected to become available from ${bed.expectedAvailableDate}.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Currently occupied. You can still ask the owner about this bed.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                Button(
-                    onClick = onRequestBooking,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Request Booking")
+                    OutlinedButton(
+                        onClick = onInquire,
+                        enabled = inquiryEnabled,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Ask about this bed")
+                    }
+                }
+
+                BedStatus.NOTICE.name -> {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "The owner has marked this bed as being in a notice period.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                BedStatus.LOCKED.name -> {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "A booking request is currently being processed for this bed.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }
