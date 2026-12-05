@@ -2358,12 +2358,6 @@ allow update: if
       allow delete: if false;
     }
 
-    // ---------------------------------------------------------
-    // DEFAULT DENY
-    // ---------------------------------------------------------
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    // Firestore rules are deny-by-default. No catch-all rule is needed here.
   }
 }
