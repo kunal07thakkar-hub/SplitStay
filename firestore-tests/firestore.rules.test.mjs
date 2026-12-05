@@ -465,9 +465,20 @@ describe("SplitStay owner KYC workflow security", () => {
     it("denies an owner from approving their own account", async () => {
         await seedOwner();
         const db = studentContext(ownerUid).firestore();
-        await assertFails(setDoc(doc(db, `admins/${ownerUid}`), {
-            enabled: true
+        await assertFails(setDoc(doc(db, `users/${ownerUid}`), {
+            uid: ownerUid,
+            email: "owner@example.com",
+            fullName: "KYC Owner",
+            phoneNumber: "+919999999999",
+            role: "ADMIN",
+            accountStatus: "ACTIVE",
+            propertyName: ""
         }));
+        const batch = writeBatch(db);
+        batch.update(doc(db, `users/${ownerUid}`), {
+            accountStatus: "APPROVED"
+        });
+        await assertFails(batch.commit());
     });
 
     it("denies an owner from changing to pending approval without an application", async () => {
@@ -484,7 +495,15 @@ describe("SplitStay owner KYC workflow security", () => {
         await seedOwner("PENDING_APPROVAL");
         await testEnv.withSecurityRulesDisabled(async (context) => {
             const db = context.firestore();
-            await setDoc(doc(db, `admins/${adminUid}`), { enabled: true });
+            await setDoc(doc(db, `users/${adminUid}`), {
+                uid: adminUid,
+                email: "admin@example.com",
+                fullName: "SplitStay Admin",
+                phoneNumber: "",
+                role: "ADMIN",
+                accountStatus: "ACTIVE",
+                propertyName: ""
+            });
             await setDoc(doc(db, ownerApplicationPath), {
                 ...validApplication(),
                 status: "PENDING_REVIEW",
