@@ -1185,7 +1185,9 @@ service cloud.firestore {
 
 
 allow update: if
-  resource.data.keys().hasAll(["status"])
+  resource != null
+  && resource.data.keys().hasAll(["status"])
+  && request.resource != null
   && request.resource.data.keys().hasAll(["status"])
   && (
     (
@@ -1319,7 +1321,9 @@ allow update: if
 
 
 allow update: if
-  resource.data.keys().hasAll(["status"])
+  resource != null
+  && resource.data.keys().hasAll(["status"])
+  && request.resource != null
   && request.resource.data.keys().hasAll(["status"])
   && (
     request.resource.data.status == "CANCELLED"
