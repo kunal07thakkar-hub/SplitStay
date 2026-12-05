@@ -737,12 +737,12 @@ function validBedRelease(propertyId, roomId, bedId) {
         && beforeBooking.status == "PENDING"
         && beforeBooking.ownerDecisionStatus == "APPROVED"
         && beforeBooking.tokenPaymentStatus == "PENDING"
-        && beforeBooking.tokenPaymentDeadline is timestamp
-        && beforeBooking.tokenPaymentDeadline > request.time
         && (
           (
             beforeBooking.tokenPaymentRetryCount == 0
             && beforeBooking.tokenPaymentAttemptStatus == "NONE"
+            && beforeBooking.tokenPaymentDeadline is timestamp
+            && beforeBooking.tokenPaymentDeadline > request.time
           )
           ||
           (
@@ -803,12 +803,12 @@ function validBedRelease(propertyId, roomId, bedId) {
         && before.status == "PENDING"
         && before.ownerDecisionStatus == "APPROVED"
         && before.tokenPaymentStatus == "PENDING"
-        && before.tokenPaymentDeadline is timestamp
-        && before.tokenPaymentDeadline > request.time
         && (
           (
             before.tokenPaymentRetryCount == 0
             && before.tokenPaymentAttemptStatus == "NONE"
+            && before.tokenPaymentDeadline is timestamp
+            && before.tokenPaymentDeadline > request.time
           )
           ||
           (
