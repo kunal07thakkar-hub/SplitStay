@@ -1119,6 +1119,34 @@ service cloud.firestore {
         allow delete: if ownsRoom(propertyId, roomId);
 
 
+        // BEDS
+        // -----------------------------------------------------
+
+        match /beds/{bedId} {
+          allow read: if ownsRoom(propertyId, roomId)
+            || (
+              activeStudent()
+              && propertyIsApproved(propertyId)
+            );
+
+          allow create: if ownsRoom(propertyId, roomId)
+            && request.resource.data.ownerUid == request.auth.uid
+            && request.resource.data.bedNumber is string
+            && request.resource.data.status == "AVAILABLE"
+            && request.resource.data.monthlyRent is number
+            && request.resource.data.monthlyRent >= 0
+            && request.resource.data.expectedAvailableDate == ""
+            && request.resource.data.expectedAvailableAt == null
+            && request.resource.data.keys().hasOnly([
+              "ownerUid", "bedNumber", "status", "monthlyRent",
+              "expectedAvailableDate", "expectedAvailableAt",
+              "createdAt", "updatedAt"
+            ]);
+
+
+
+
+
 allow update: if
   (
     request.resource.data.status == "AVAILABLE"
