@@ -49,20 +49,17 @@ service cloud.firestore {
         && get(userPath(request.auth.uid)).data.accountStatus == "APPROVED";
     }
 
-    function adminPath(uid) {
-      return /databases/$(database)/documents/admins/$(uid);
-    }
-
     function ownerApplicationPath(uid) {
       return /databases/$(database)/documents/ownerApplications/$(uid);
     }
 
-    // Admin membership is provisioned manually by the project owner in
-    // Firestore Console. Client writes to /admins are always denied.
+    // Admin profiles are created manually by the project owner in Firebase
+    // Console. Client registration rules never permit the ADMIN role.
     function isAdmin() {
       return verifiedUser()
-        && exists(adminPath(request.auth.uid))
-        && get(adminPath(request.auth.uid)).data.enabled == true;
+        && exists(userPath(request.auth.uid))
+        && get(userPath(request.auth.uid)).data.role == "ADMIN"
+        && get(userPath(request.auth.uid)).data.accountStatus == "ACTIVE";
     }
 
     function approvedOwnerUid(uid) {
@@ -1958,12 +1955,6 @@ allow update: if
     // ---------------------------------------------------------
     // OWNER KYC APPLICATIONS
     // ---------------------------------------------------------
-
-    match /admins/{adminId} {
-      // Admin membership is provisioned out-of-band by the project owner.
-      allow get: if verifiedUser() && request.auth.uid == adminId;
-      allow list, create, update, delete: if false;
-    }
 
     match /ownerApplications/{applicationId} {
       allow get: if verifiedUser()
