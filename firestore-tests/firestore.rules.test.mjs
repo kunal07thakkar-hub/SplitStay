@@ -20,6 +20,7 @@ import {
     setDoc,
     getDoc,
     getDocs,
+    updateDoc,
     collectionGroup,
     query,
     where,
