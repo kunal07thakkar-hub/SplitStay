@@ -1821,12 +1821,41 @@ allow update: if
             && getAfter(attemptRef).data.status == "REJECTED";
         }
 
-        allow update: if validRentPaymentCycleUpdate()
-          || validStudentRentAttemptLockUpdate()
-          || validOwnerLegacyAttemptMarkerRelease()
-          || validOwnerRejectedAttemptRelease()
-          || validRentCycleAdjustment()
-          || validCancelledBookingRentAdjustment();
+        function validRentCycleUpdate() {
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return (
+              changed.hasOnly(["pendingPaymentAttemptId", "updatedAt"])
+              && (
+                validStudentRentAttemptLockUpdate()
+                || validOwnerLegacyAttemptMarkerRelease()
+                || validOwnerRejectedAttemptRelease()
+              )
+            )
+            || (
+              changed.hasOnly([
+                "amountPaid", "balance", "status",
+                "lastPaymentAttemptId", "pendingPaymentAttemptId", "updatedAt"
+              ])
+              && validRentPaymentCycleUpdate()
+            )
+            || (
+              changed.hasOnly([
+                "periodStart", "periodEnd", "dueDate", "graceEndDate",
+                "amountDue", "tokenCreditApplied", "balance", "creditAmount",
+                "status", "adjustmentReason", "updatedAt"
+              ])
+              && validRentCycleAdjustment()
+            )
+            || (
+              changed.hasOnly([
+                "amountDue", "tokenCreditApplied", "balance",
+                "creditAmount", "status", "adjustmentReason", "updatedAt"
+              ])
+              && validCancelledBookingRentAdjustment()
+            );
+        }
+
+        allow update: if validRentCycleUpdate();
 
         allow delete: if false;
 
