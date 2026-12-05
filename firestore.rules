@@ -1007,34 +1007,52 @@ service cloud.firestore {
     }
 
     function validBedReleaseAfterFinalPaymentRejection(propertyId, roomId, bedId) {
-      let bookingId = resource.data.activeBookingId;
-      let bookingRef = bookingPath(bookingId);
-      let beforeBooking = get(bookingRef).data;
-      let afterBooking = getAfter(bookingRef).data;
-      let attemptRef = paymentAttemptPath(bookingId, beforeBooking.lastPaymentAttemptId);
-      let attemptAfter = getAfter(attemptRef).data;
-
+      // Keep document lookups behind existence and shape checks. Rules evaluate
+      // let bindings eagerly, so a missing payment attempt must be a clean denial.
       return approvedOwner()
-        && resource.data.ownerUid == request.auth.uid
         && resource.data.status == "LOCKED"
         && resource.data.activeBookingId is string
-        && resource.data.lockedByStudentId == beforeBooking.studentId
-        && bookingMatchesBed(beforeBooking, propertyId, roomId, bedId)
-        && beforeBooking.ownerId == request.auth.uid
-        && beforeBooking.status == "PENDING"
-        && beforeBooking.ownerDecisionStatus == "APPROVED"
-        && beforeBooking.tokenPaymentStatus == "PENDING"
-        && beforeBooking.tokenPaymentRetryCount == 1
-        && beforeBooking.tokenPaymentAttemptStatus == "SUBMITTED"
-        && afterBooking.status == "REJECTED"
-        && afterBooking.ownerDecisionStatus == "APPROVED"
-        && afterBooking.tokenPaymentStatus == "PENDING"
-        && afterBooking.tokenPaymentRetryCount == 1
-        && afterBooking.tokenPaymentAttemptStatus == "REJECTED"
-        && afterBooking.tokenPaymentRetryDeadline == null
-        && afterBooking.lastPaymentAttemptId == beforeBooking.lastPaymentAttemptId
-        && attemptAfter.status == "REJECTED"
-        && attemptAfter.verifiedBy == request.auth.uid
+        && exists(bookingPath(resource.data.activeBookingId))
+        && get(bookingPath(resource.data.activeBookingId)).data.keys().hasAll([
+          "studentId", "ownerId", "propertyId", "roomId", "bedId",
+          "status", "ownerDecisionStatus", "tokenPaymentStatus",
+          "tokenPaymentRetryCount", "tokenPaymentAttemptStatus",
+          "lastPaymentAttemptId"
+        ])
+        && get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId is string
+        && existsAfter(paymentAttemptPath(
+          resource.data.activeBookingId,
+          get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId
+        ))
+        && getAfter(bookingPath(resource.data.activeBookingId)).data.status == "REJECTED"
+        && getAfter(bookingPath(resource.data.activeBookingId)).data.ownerDecisionStatus == "APPROVED"
+        && getAfter(bookingPath(resource.data.activeBookingId)).data.tokenPaymentStatus == "PENDING"
+        && getAfter(bookingPath(resource.data.activeBookingId)).data.tokenPaymentRetryCount == 1
+        && getAfter(bookingPath(resource.data.activeBookingId)).data.tokenPaymentAttemptStatus == "REJECTED"
+        && getAfter(bookingPath(resource.data.activeBookingId)).data.tokenPaymentRetryDeadline == null
+        && getAfter(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId
+          == get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId
+        && getAfter(paymentAttemptPath(
+          resource.data.activeBookingId,
+          get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId
+        )).data.status == "REJECTED"
+        && getAfter(paymentAttemptPath(
+          resource.data.activeBookingId,
+          get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId
+        )).data.verifiedBy == request.auth.uid
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.lockedByStudentId
+          == get(bookingPath(resource.data.activeBookingId)).data.studentId
+        && bookingMatchesBed(
+          get(bookingPath(resource.data.activeBookingId)).data,
+          propertyId, roomId, bedId
+        )
+        && get(bookingPath(resource.data.activeBookingId)).data.ownerId == request.auth.uid
+        && get(bookingPath(resource.data.activeBookingId)).data.status == "PENDING"
+        && get(bookingPath(resource.data.activeBookingId)).data.ownerDecisionStatus == "APPROVED"
+        && get(bookingPath(resource.data.activeBookingId)).data.tokenPaymentStatus == "PENDING"
+        && get(bookingPath(resource.data.activeBookingId)).data.tokenPaymentRetryCount == 1
+        && get(bookingPath(resource.data.activeBookingId)).data.tokenPaymentAttemptStatus == "SUBMITTED"
         && request.resource.data.status == "AVAILABLE"
         && !("activeBookingId" in request.resource.data)
         && !("lockedByStudentId" in request.resource.data)
