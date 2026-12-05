@@ -1,0 +1,49 @@
+name: Firestore Rules Security Tests
+
+on:
+  push:
+    branches:
+      - fix/two-step-booking-cancellation
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "firestore.rules"
+      - "firestore-tests/**"
+      - "firebase.json"
+      - ".github/workflows/firestore-rules-security.yml"
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: firestore-tests/package.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install test dependencies
+        working-directory: firestore-tests
+        run: npm install --no-audit --no-fund
+
+      - name: Run Firestore rules tests and reject evaluation errors
+        working-directory: firestore-tests
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:rules 2>&1 | tee firestore-rules-emulator.log
+          if grep -Eiq "evaluation error|Null value error|Property .* is undefined|maximum call depth" firestore-rules-emulator.log; then
+            echo "::error::Firestore rules emitted an evaluation error."
+            exit 1
+          fi
