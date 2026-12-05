@@ -922,6 +922,34 @@ describe("SplitStay transactional room bed counters", () => {
         await assertSucceeds(batch.commit());
     });
 
+    it("allows normal room edits after a previous bed add or delete", async () => {
+        await seedRoom({ bedCount: 1, bedIds: ["BED-1"] });
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const db = context.firestore();
+            await updateDoc(doc(db, roomDocumentPath), {
+                lastBedMutation: { type: "ADD", bedId: "BED-1" }
+            });
+        });
+
+        const db = ownerContext().firestore();
+        await assertSucceeds(updateDoc(doc(db, roomDocumentPath), {
+            description: "Updated after bed add",
+            updatedAt: Timestamp.now()
+        }));
+
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const adminDb = context.firestore();
+            await updateDoc(doc(adminDb, roomDocumentPath), {
+                lastBedMutation: { type: "DELETE", bedId: "BED-1" }
+            });
+        });
+
+        await assertSucceeds(updateDoc(doc(db, roomDocumentPath), {
+            description: "Updated after bed delete",
+            updatedAt: Timestamp.now()
+        }));
+    });
+
     it("denies bed creation without the matching room counter increment", async () => {
         await seedRoom();
         const db = ownerContext().firestore();
