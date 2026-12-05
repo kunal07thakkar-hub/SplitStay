@@ -1149,6 +1149,29 @@ describe("SplitStay rent-cycle collection-group access", () => {
             rejectionReason: "UTR does not match the bank transaction."
         });
         await assertSucceeds(rejectBatch.commit());
+
+        const retryId = "UTR654322";
+        const retryBatch = writeBatch(studentDb);
+        retryBatch.update(doc(studentDb, `${cyclePath}/paymentAttempts/_pending`), {
+            attemptId: retryId,
+            status: "SUBMITTED",
+            updatedAt: Timestamp.now()
+        });
+        retryBatch.set(doc(studentDb, `${cyclePath}/paymentAttempts/${retryId}`), {
+            attemptId: retryId,
+            bookingId: BOOKING_ID,
+            cycleId: "2026-12",
+            studentId: STUDENT_ID,
+            ownerId: OWNER_ID,
+            amount: 500,
+            utr: retryId,
+            status: "SUBMITTED",
+            submittedAt: Timestamp.now(),
+            verifiedAt: null,
+            verifiedBy: null,
+            rejectionReason: null
+        });
+        await assertSucceeds(retryBatch.commit());
     });
 
     it("denies a student from verifying their own rent payment", async () => {
