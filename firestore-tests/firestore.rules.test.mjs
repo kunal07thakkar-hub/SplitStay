@@ -332,6 +332,9 @@ async function studentSubmitsTokenPayment(utr, targetBookingId = BOOKING_ID) {
 
     batch.set(doc(db, `paymentUtrClaims/${utr}`), {
         utr,
+        bookingId: targetBookingId,
+        attemptId: utr,
+        studentId: STUDENT_ID,
         createdAt: serverTimestamp()
     });
     batch.set(doc(db, `${targetBookingPath}/paymentAttempts/${utr}`), {
@@ -1522,6 +1525,9 @@ describe("SplitStay two-step booking cancellation security", () => {
 
         await assertFails(setDoc(doc(db, "paymentUtrClaims/ABC123456789"), {
             utr: "ABC123456789",
+            bookingId: BOOKING_ID,
+            attemptId: "ABC123456789",
+            studentId: STUDENT_ID,
             createdAt: serverTimestamp()
         }));
     });
