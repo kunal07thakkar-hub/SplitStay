@@ -897,12 +897,18 @@ describe("SplitStay rent-cycle collection-group access", () => {
                 studentId: STUDENT_ID,
                 ownerId: OWNER_ID,
                 month: "2026-12",
+                periodStart: "2026-12-01",
+                periodEnd: "2026-12-31",
+                dueDate: "2026-12-01",
+                graceEndDate: "2026-12-05",
+                monthlyRent: 10000,
                 amountDue: 10000,
                 tokenCreditApplied: 0,
                 amountPaid: 0,
                 balance: 10000,
                 creditAmount: 0,
                 status: "DUE",
+                adjustmentReason: "",
                 lastPaymentAttemptId: "",
                 updatedAt: Timestamp.now()
             });
@@ -1092,6 +1098,47 @@ describe("SplitStay rent-cycle collection-group access", () => {
             verifiedAt: Timestamp.now(),
             verifiedBy: STUDENT_ID,
             rejectionReason: null
+        }));
+    });
+
+    it("preserves verified rent and records overpayment as credit after move-out adjustment", async () => {
+        await seedRentCycle();
+        const db = ownerContext().firestore();
+        const cycleRef = doc(db, cyclePath);
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await updateDoc(doc(context.firestore(), cyclePath), {
+                amountPaid: 5000,
+                balance: 5000
+            });
+        });
+
+        await assertSucceeds(updateDoc(cycleRef, {
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-10",
+            dueDate: "2026-12-01",
+            graceEndDate: "2026-12-05",
+            amountDue: 4000,
+            tokenCreditApplied: 1000,
+            balance: 0,
+            creditAmount: 2000,
+            status: "CREDIT",
+            adjustmentReason: "MOVE_OUT_OR_EXTENSION_RECALCULATION",
+            updatedAt: Timestamp.now()
+        }));
+        const adjusted = await getDoc(cycleRef);
+        assert.equal(adjusted.data().amountPaid, 5000);
+        assert.equal(adjusted.data().creditAmount, 2000);
+        assert.equal(adjusted.data().balance, 0);
+    });
+
+    it("denies an owner from changing rent without the required adjustment reason", async () => {
+        await seedRentCycle();
+        const db = ownerContext().firestore();
+        await assertFails(updateDoc(doc(db, cyclePath), {
+            amountDue: 9000,
+            balance: 9000,
+            adjustmentReason: "MANUAL_EDIT",
+            updatedAt: Timestamp.now()
         }));
     });
 
