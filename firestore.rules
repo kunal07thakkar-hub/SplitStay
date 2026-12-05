@@ -1123,7 +1123,8 @@ service cloud.firestore {
         && booking.tokenPaymentStatus in ["NOT_STARTED", "PENDING", "VERIFIED"]
         && booking.tokenPaymentAttemptStatus in ["NONE", "REJECTED", "VERIFIED"]
         && booking.moveInDateAt is timestamp
-        && booking.moveInDateAt > request.time;
+        && booking.updatedAt is timestamp
+        && booking.updatedAt < booking.moveInDateAt;
     }
 
         // -----------------------------------------------------
