@@ -65,16 +65,6 @@ class LocalKycRepository(context: Context) {
         }
     }
 
-    fun updateStatus(status: String, reason: String = "") {
-        val current = get() ?: return
-
-        save(
-            current.copy(
-                status = status,
-                rejectionReason = reason
-            )
-        )
-    }
 
     fun clear(uid: String?) {
         preferences.edit().remove(applicationKey(uid)).apply()
