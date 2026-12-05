@@ -587,9 +587,13 @@ describe("SplitStay rent-cycle collection-group access", () => {
                 ownerId: OWNER_ID,
                 month: "2026-12",
                 amountDue: 10000,
+                tokenCreditApplied: 0,
                 amountPaid: 0,
                 balance: 10000,
-                status: "DUE"
+                creditAmount: 0,
+                status: "DUE",
+                lastPaymentAttemptId: "",
+                updatedAt: Timestamp.now()
             });
         });
     }
@@ -618,6 +622,103 @@ describe("SplitStay rent-cycle collection-group access", () => {
         );
         assert.equal(result.size, 1);
         assert.equal(result.docs[0].id, "2026-12");
+    });
+
+
+    it("allows a student rent submission and owner verification as one atomic batch", async () => {
+        await seedRentCycle();
+        const attemptId = "UTR123456";
+        const studentDb = studentContext().firestore();
+        const attemptRef = doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`);
+        await assertSucceeds(setDoc(attemptRef, {
+            attemptId,
+            bookingId: BOOKING_ID,
+            cycleId: "2026-12",
+            studentId: STUDENT_ID,
+            ownerId: OWNER_ID,
+            amount: 500,
+            utr: attemptId,
+            status: "SUBMITTED",
+            submittedAt: Timestamp.now(),
+            verifiedAt: null,
+            verifiedBy: null,
+            rejectionReason: null
+        }));
+
+        const ownerDb = ownerContext().firestore();
+        const batch = writeBatch(ownerDb);
+        batch.update(doc(ownerDb, cyclePath), {
+            amountPaid: 500,
+            balance: 9500,
+            status: "PARTIALLY_PAID",
+            lastPaymentAttemptId: attemptId,
+            updatedAt: Timestamp.now()
+        });
+        batch.update(doc(ownerDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
+            status: "VERIFIED",
+            verifiedAt: Timestamp.now(),
+            verifiedBy: OWNER_ID,
+            rejectionReason: null
+        });
+        await assertSucceeds(batch.commit());
+    });
+
+    it("allows an owner to reject a rent payment submission", async () => {
+        await seedRentCycle();
+        const attemptId = "UTR654321";
+        const studentDb = studentContext().firestore();
+        await assertSucceeds(setDoc(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
+            attemptId,
+            bookingId: BOOKING_ID,
+            cycleId: "2026-12",
+            studentId: STUDENT_ID,
+            ownerId: OWNER_ID,
+            amount: 500,
+            utr: attemptId,
+            status: "SUBMITTED",
+            submittedAt: Timestamp.now(),
+            verifiedAt: null,
+            verifiedBy: null,
+            rejectionReason: null
+        }));
+
+        const ownerDb = ownerContext().firestore();
+        await assertSucceeds(updateDoc(
+            doc(ownerDb, `${cyclePath}/paymentAttempts/${attemptId}`),
+            {
+                status: "REJECTED",
+                verifiedAt: Timestamp.now(),
+                verifiedBy: OWNER_ID,
+                rejectionReason: "UTR does not match the bank transaction."
+            }
+        ));
+    });
+
+    it("denies a student from verifying their own rent payment", async () => {
+        await seedRentCycle();
+        const attemptId = "UTR987654";
+        const studentDb = studentContext().firestore();
+        const attemptRef = doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`);
+        await assertSucceeds(setDoc(attemptRef, {
+            attemptId,
+            bookingId: BOOKING_ID,
+            cycleId: "2026-12",
+            studentId: STUDENT_ID,
+            ownerId: OWNER_ID,
+            amount: 500,
+            utr: attemptId,
+            status: "SUBMITTED",
+            submittedAt: Timestamp.now(),
+            verifiedAt: null,
+            verifiedBy: null,
+            rejectionReason: null
+        }));
+        await assertFails(updateDoc(attemptRef, {
+            status: "VERIFIED",
+            verifiedAt: Timestamp.now(),
+            verifiedBy: STUDENT_ID,
+            rejectionReason: null
+        }));
     });
 
     it("denies another student from reading a rent cycle", async () => {
