@@ -565,11 +565,11 @@ class RoomBedRepository(
         draft: RoomDraft
     ) {
         val uid = verifyOwner(propertyId)
-        ensureRoomBedCount(propertyId, room.id, uid)
 
         require(room.id.isNotBlank()) {
             "Invalid room."
         }
+        ensureRoomBedCount(propertyId, room.id, uid)
 
         require(draft.capacity > 0) {
             "Room capacity must be at least 1."
@@ -805,4 +805,4 @@ class RoomBedRepository(
             true
         }.await()
     }
-}}
+}
