@@ -178,7 +178,8 @@
             val linkedBookingId = bed.getString("activeBookingId")
             if (linkedBookingId != bookingId) {
                 val bedStatus = bed.getString("status").orEmpty()
-                return (bedStatus == "AVAILABLE" && linkedBookingId == null) ||
+                return (bedStatus in listOf("AVAILABLE", "NOTICE") &&
+                    linkedBookingId == null) ||
                     (bedStatus in listOf("LOCKED", "OCCUPIED") &&
                         !linkedBookingId.isNullOrBlank())
             }
