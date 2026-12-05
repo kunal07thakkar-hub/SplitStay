@@ -1723,7 +1723,6 @@ allow update: if
             && rentBooking().status in ["APPROVED", "COMPLETED"]
             && rentBooking().tokenPaymentStatus == "VERIFIED"
             && resource.data.ownerId == request.auth.uid
-            && !rentPaymentIsPending()
             && after.diff(resource.data).affectedKeys().hasOnly([
               "periodStart", "periodEnd", "dueDate", "graceEndDate",
               "amountDue", "tokenCreditApplied", "balance", "creditAmount", "status",
@@ -1805,7 +1804,6 @@ allow update: if
             && rentBooking().updatedAt is timestamp
             && rentBooking().updatedAt < rentBooking().moveInDateAt
             && resource.data.ownerId == request.auth.uid
-            && !rentPaymentIsPending()
             && after.diff(resource.data).affectedKeys().hasOnly([
               "amountDue", "tokenCreditApplied", "balance",
               "creditAmount", "status", "adjustmentReason", "updatedAt"
@@ -1829,10 +1827,12 @@ allow update: if
           ) || (
             request.resource.data.adjustmentReason
               == "MOVE_OUT_OR_EXTENSION_RECALCULATION"
+            && !rentPaymentIsPending()
             && validRentCycleAdjustment()
           ) || (
             request.resource.data.adjustmentReason
               == "BOOKING_CANCELLED_BEFORE_MOVE_IN"
+            && !rentPaymentIsPending()
             && validCancelledBookingRentAdjustment()
           );
 
