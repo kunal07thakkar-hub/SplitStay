@@ -410,6 +410,129 @@ describe("SplitStay account registration security", () => {
     });
 });
 
+
+describe("SplitStay owner KYC workflow security", () => {
+    const ownerUid = "kyc-owner";
+    const adminUid = "kyc-admin";
+    const ownerApplicationPath = `ownerApplications/${ownerUid}`;
+
+    async function seedOwner(status = "PENDING_KYC") {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), `users/${ownerUid}`), {
+                uid: ownerUid,
+                email: "owner@example.com",
+                fullName: "KYC Owner",
+                phoneNumber: "+919999999999",
+                role: "OWNER",
+                accountStatus: status,
+                propertyName: "Sunrise PG"
+            });
+        });
+    }
+
+    function validApplication() {
+        return {
+            ownerId: ownerUid,
+            ownerName: "KYC Owner",
+            email: "owner@example.com",
+            phoneNumber: "+919999999999",
+            propertyName: "Sunrise PG",
+            propertyType: "PG",
+            propertyAddress: "12 Example Road, Ahmedabad",
+            city: "Ahmedabad",
+            pincode: "380001",
+            identityType: "PAN Card",
+            identityDocumentSelected: true,
+            propertyPhotoCount: 3,
+            status: "PENDING_REVIEW",
+            rejectionReason: "",
+            submittedAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        };
+    }
+
+    it("allows owner submission and pending status as one atomic batch", async () => {
+        await seedOwner();
+        const db = studentContext(ownerUid).firestore();
+        const batch = writeBatch(db);
+        batch.set(doc(db, ownerApplicationPath), validApplication());
+        batch.update(doc(db, `users/${ownerUid}`), {
+            accountStatus: "PENDING_APPROVAL"
+        });
+        await assertSucceeds(batch.commit());
+    });
+
+    it("denies an owner from approving their own account", async () => {
+        await seedOwner();
+        const db = studentContext(ownerUid).firestore();
+        await assertFails(setDoc(doc(db, `admins/${ownerUid}`), {
+            enabled: true
+        }));
+        await assertFails(writeBatch(db).commit().catch(() => Promise.reject()));
+    });
+
+    it("denies an owner from changing to pending approval without an application", async () => {
+        await seedOwner();
+        const db = studentContext(ownerUid).firestore();
+        const batch = writeBatch(db);
+        batch.update(doc(db, `users/${ownerUid}`), {
+            accountStatus: "PENDING_APPROVAL"
+        });
+        await assertFails(batch.commit());
+    });
+
+    it("allows an enabled admin to approve an application and owner together", async () => {
+        await seedOwner("PENDING_APPROVAL");
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const db = context.firestore();
+            await setDoc(doc(db, `admins/${adminUid}`), { enabled: true });
+            await setDoc(doc(db, ownerApplicationPath), {
+                ...validApplication(),
+                status: "PENDING_REVIEW",
+                submittedAt: Timestamp.now(),
+                updatedAt: Timestamp.now()
+            });
+        });
+        const db = testEnv.authenticatedContext(adminUid, {
+            email_verified: true
+        }).firestore();
+        const batch = writeBatch(db);
+        batch.update(doc(db, ownerApplicationPath), {
+            status: "APPROVED",
+            rejectionReason: "",
+            reviewedAt: serverTimestamp(),
+            reviewedBy: adminUid,
+            updatedAt: serverTimestamp()
+        });
+        batch.update(doc(db, `users/${ownerUid}`), {
+            accountStatus: "APPROVED"
+        });
+        await assertSucceeds(batch.commit());
+    });
+
+    it("denies an unregistered user from reviewing owner applications", async () => {
+        await seedOwner("PENDING_APPROVAL");
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), ownerApplicationPath), {
+                ...validApplication(),
+                status: "PENDING_REVIEW",
+                submittedAt: Timestamp.now(),
+                updatedAt: Timestamp.now()
+            });
+        });
+        const db = studentContext(OTHER_STUDENT_ID).firestore();
+        const batch = writeBatch(db);
+        batch.update(doc(db, ownerApplicationPath), {
+            status: "APPROVED",
+            rejectionReason: "",
+            reviewedAt: serverTimestamp(),
+            reviewedBy: OTHER_STUDENT_ID,
+            updatedAt: serverTimestamp()
+        });
+        await assertFails(batch.commit());
+    });
+});
+
 describe("SplitStay two-step booking cancellation security", () => {
     it("denies booking cancellation while token payment is submitted", async () => {
         await seedScenario({
