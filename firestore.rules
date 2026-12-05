@@ -1386,6 +1386,18 @@ allow update: if
       }
     }
 
+    // Collection-group reads need a recursive match. Keep the same
+    // student/owner scoping as the nested booking rent-cycle rule.
+    match /{path=**}/rentCycles/{cycleId} {
+      allow read: if (
+        activeStudent()
+        && resource.data.studentId == request.auth.uid
+      ) || (
+        approvedOwner()
+        && resource.data.ownerId == request.auth.uid
+      );
+    }
+
     // ---------------------------------------------------------
     // BOOKINGS
     // ---------------------------------------------------------
