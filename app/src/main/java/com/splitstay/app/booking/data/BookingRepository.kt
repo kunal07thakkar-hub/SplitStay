@@ -892,10 +892,26 @@
             }
 
             val bookingRef = bookingReference(bookingId)
-            val attemptRef = paymentAttemptsReference(bookingId).document()
+            // UTRs are globally unique bank transaction references. A deterministic
+            // attempt ID plus a root-level claim prevents reuse across retries/bookings.
+            val attemptRef = paymentAttemptsReference(bookingId).document(cleanUtr)
+            val utrClaimRef = firestore.collection("paymentUtrClaims").document(cleanUtr)
 
             return firestore.runTransaction { transaction ->
                 val booking = transaction.get(bookingRef)
+                val existingAttempt = transaction.get(attemptRef)
+                val existingUtrClaim = transaction.get(utrClaimRef)
+
+                if (existingUtrClaim.exists()) {
+                    throw IllegalStateException(
+                        "This UTR has already been used for a token payment."
+                    )
+                }
+                if (existingAttempt.exists()) {
+                    throw IllegalStateException(
+                        "This UTR has already been submitted for this booking."
+                    )
+                }
 
                 if (!booking.exists() ||
                     booking.getString("studentId") != studentUid
@@ -956,6 +972,14 @@
 
                 val amount =
                     booking.getDouble("tokenAmount") ?: TOKEN_AMOUNT
+
+                transaction.set(
+                    utrClaimRef,
+                    mapOf(
+                        "utr" to cleanUtr,
+                        "createdAt" to now
+                    )
+                )
 
                 transaction.set(
                     attemptRef,
