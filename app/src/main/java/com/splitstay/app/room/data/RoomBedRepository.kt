@@ -133,8 +133,9 @@ class RoomBedRepository(
             room.get("lastBedMutation") is Map<*, *>
         if (hasCounter) return
 
+        // Count every document in the owned room, including legacy records
+        // that may be missing ownerUid. Never migrate an incomplete count.
         val existingBeds = bedsCollection(propertyId, roomId)
-            .whereEqualTo("ownerUid", ownerUid)
             .get()
             .await()
         val count = existingBeds.size()
