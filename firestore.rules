@@ -306,7 +306,8 @@ service cloud.firestore {
       let before = resource.data;
       let after = request.resource.data;
 
-      // Reject ineligible cancellation states before reading the linked bed.
+      // Step 1: cancel only the student's eligible pre-move-in booking.
+      // Bed release is a separate, retryable operation.
       return activeStudent()
         && before.studentId == request.auth.uid
         && before.status in ["PENDING", "APPROVED"]
@@ -317,24 +318,7 @@ service cloud.firestore {
         && before.moveInDateAt > request.time
         && after.status == "CANCELLED"
         && after.diff(before).affectedKeys().hasOnly(["status", "updatedAt"])
-        && after.updatedAt == request.time
-        && validStudentBookingCancellationBedState(bookingId, before);
-    }
-
-    function validStudentBookingCancellationBedState(bookingId, before) {
-      let bedRef = bedPath(before.propertyId, before.roomId, before.bedId);
-      let bedBefore = get(bedRef).data;
-      let bedAfter = getAfter(bedRef).data;
-
-      return bedBefore.status in ["LOCKED", "OCCUPIED"]
-        && bedBefore.activeBookingId == bookingId
-        && bedBefore.ownerUid == before.ownerId
-        && bedAfter.status == "AVAILABLE"
-        && bedAfter.ownerUid == bedBefore.ownerUid
-        && !("activeBookingId" in bedAfter)
-        && !("lockedByStudentId" in bedAfter)
-        && bedAfter.expectedAvailableDate == ""
-        && bedAfter.expectedAvailableAt == null;
+        && after.updatedAt == request.time;
     }
 
     // ---------------------------------------------------------
@@ -1096,7 +1080,10 @@ service cloud.firestore {
       roomId,
       bedId
     ) {
-      // Apply cheap identity and document-shape checks before cross-document reads.
+      // Step 2: release only the bed still linked to this student's
+      // already-cancelled booking. This can be retried safely.
+      let booking = get(bookingPath(resource.data.activeBookingId)).data;
+
       return activeStudent()
         && resource.data.status in ["LOCKED", "OCCUPIED"]
         && resource.data.activeBookingId is string
@@ -1116,33 +1103,17 @@ service cloud.firestore {
           "expectedAvailableDate", "expectedAvailableAt", "updatedAt"
         ])
         && request.resource.data.updatedAt is timestamp
-        && validStudentBedCancellationBookingState(
-          propertyId, roomId, bedId, resource.data.activeBookingId
-        );
-    }
-
-    function validStudentBedCancellationBookingState(
-      propertyId,
-      roomId,
-      bedId,
-      bookingId
-    ) {
-      let bookingRef = bookingPath(bookingId);
-      let booking = get(bookingRef).data;
-      let bookingAfter = getAfter(bookingRef).data;
-
-      return booking.studentId == request.auth.uid
+        && booking.studentId == request.auth.uid
         && booking.ownerId == resource.data.ownerUid
         && booking.propertyId == propertyId
         && booking.roomId == roomId
         && booking.bedId == bedId
-        && booking.status in ["PENDING", "APPROVED"]
+        && booking.status == "CANCELLED"
         && booking.ownerDecisionStatus in ["PENDING", "APPROVED"]
         && booking.tokenPaymentStatus in ["NOT_STARTED", "PENDING", "VERIFIED"]
         && booking.tokenPaymentAttemptStatus in ["NONE", "REJECTED", "VERIFIED"]
         && booking.moveInDateAt is timestamp
-        && booking.moveInDateAt > request.time
-        && bookingAfter.status == "CANCELLED";
+        && booking.moveInDateAt > request.time;
     }
 
         // -----------------------------------------------------
@@ -1180,7 +1151,7 @@ allow update: if
     && resource.data.status in ["LOCKED", "OCCUPIED"]
   )
   ? (
-      // Student cancellation: release the linked bed atomically.
+      // Student cancellation: release the bed after booking cancellation.
       (
         resource.data.status in ["LOCKED", "OCCUPIED"]
         && resource.data.activeBookingId is string
