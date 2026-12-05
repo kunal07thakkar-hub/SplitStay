@@ -35,6 +35,7 @@ const PROJECT_ID = "demo-splitstay";
 const STUDENT_ID = "student-1";
 const OTHER_STUDENT_ID = "student-2";
 const OWNER_ID = "owner-1";
+const ADMIN_ID = "admin-1";
 
 const BOOKING_ID = "booking-1";
 const PROPERTY_ID = "property-1";
@@ -66,6 +67,12 @@ function studentContext(uid = STUDENT_ID) {
 
 function ownerContext() {
     return testEnv.authenticatedContext(OWNER_ID, {
+        email_verified: true
+    });
+}
+
+function adminContext() {
+    return testEnv.authenticatedContext(ADMIN_ID, {
         email_verified: true
     });
 }
@@ -560,6 +567,157 @@ describe("SplitStay owner KYC workflow security", () => {
 });
 
 
+
+
+describe("SplitStay owner KYC application workflow", () => {
+    const applicationPath = `ownerApplications/${OWNER_ID}`;
+
+    async function seedKycAccounts() {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const db = context.firestore();
+            await setDoc(doc(db, `users/${OWNER_ID}`), {
+                uid: OWNER_ID,
+                email: "owner@example.com",
+                fullName: "Owner One",
+                phoneNumber: "+919876543210",
+                role: "OWNER",
+                accountStatus: "PENDING_KYC",
+                propertyName: "Example PG"
+            });
+            await setDoc(doc(db, `users/${STUDENT_ID}`), {
+                uid: STUDENT_ID,
+                role: "STUDENT",
+                accountStatus: "ACTIVE"
+            });
+            await setDoc(doc(db, `users/${ADMIN_ID}`), {
+                uid: ADMIN_ID,
+                email: "admin@example.com",
+                fullName: "Admin",
+                phoneNumber: "",
+                role: "ADMIN",
+                accountStatus: "ACTIVE"
+            });
+        });
+    }
+
+    function validApplication() {
+        return {
+            ownerId: OWNER_ID,
+            ownerName: "Owner One",
+            email: "owner@example.com",
+            phoneNumber: "+919876543210",
+            propertyName: "Example PG",
+            propertyType: "PG",
+            propertyAddress: "123 Main Street, Ahmedabad",
+            city: "Ahmedabad",
+            pincode: "380001",
+            identityType: "PAN Card",
+            identityDocumentSelected: true,
+            propertyPhotoCount: 2,
+            status: "PENDING_REVIEW",
+            rejectionReason: "",
+            submittedAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        };
+    }
+
+    async function submitAsOwner() {
+        const db = ownerContext().firestore();
+        const batch = writeBatch(db);
+        batch.set(doc(db, applicationPath), validApplication());
+        batch.update(doc(db, `users/${OWNER_ID}`), {
+            accountStatus: "PENDING_APPROVAL"
+        });
+        await assertSucceeds(batch.commit());
+    }
+
+    it("allows an owner to submit metadata and move to pending approval atomically", async () => {
+        await seedKycAccounts();
+        await submitAsOwner();
+        const db = ownerContext().firestore();
+        const application = await assertSucceeds(getDoc(doc(db, applicationPath)));
+        assert.equal(application.data().status, "PENDING_REVIEW");
+        const profile = await assertSucceeds(getDoc(doc(db, `users/${OWNER_ID}`)));
+        assert.equal(profile.data().accountStatus, "PENDING_APPROVAL");
+    });
+
+    it("denies an owner from approving their own KYC application", async () => {
+        await seedKycAccounts();
+        await submitAsOwner();
+        const db = ownerContext().firestore();
+        await assertFails(updateDoc(doc(db, applicationPath), {
+            status: "APPROVED",
+            rejectionReason: "",
+            reviewedAt: serverTimestamp(),
+            reviewedBy: OWNER_ID,
+            updatedAt: serverTimestamp()
+        }));
+    });
+
+    it("allows only an admin to list pending owner applications", async () => {
+        await seedKycAccounts();
+        await submitAsOwner();
+        const adminDb = adminContext().firestore();
+        const result = await assertSucceeds(getDocs(query(
+            collectionGroup(adminDb, "ownerApplications"),
+            where("status", "==", "PENDING_REVIEW")
+        )));
+        assert.equal(result.size, 1);
+
+        const studentDb = studentContext().firestore();
+        await assertFails(getDocs(query(
+            collectionGroup(studentDb, "ownerApplications"),
+            where("status", "==", "PENDING_REVIEW")
+        )));
+    });
+
+    it("allows an admin to approve an owner and update the profile atomically", async () => {
+        await seedKycAccounts();
+        await submitAsOwner();
+        const db = adminContext().firestore();
+        const batch = writeBatch(db);
+        batch.update(doc(db, applicationPath), {
+            status: "APPROVED",
+            rejectionReason: "",
+            reviewedAt: serverTimestamp(),
+            reviewedBy: ADMIN_ID,
+            updatedAt: serverTimestamp()
+        });
+        batch.update(doc(db, `users/${OWNER_ID}`), {
+            accountStatus: "APPROVED"
+        });
+        await assertSucceeds(batch.commit());
+    });
+
+    it("allows an admin to reject an owner with a reason and update the profile atomically", async () => {
+        await seedKycAccounts();
+        await submitAsOwner();
+        const db = adminContext().firestore();
+        const batch = writeBatch(db);
+        batch.update(doc(db, applicationPath), {
+            status: "REJECTED",
+            rejectionReason: "Please provide a clearer property address.",
+            reviewedAt: serverTimestamp(),
+            reviewedBy: ADMIN_ID,
+            updatedAt: serverTimestamp()
+        });
+        batch.update(doc(db, `users/${OWNER_ID}`), {
+            accountStatus: "REJECTED"
+        });
+        await assertSucceeds(batch.commit());
+    });
+
+    it("denies an owner from reading another owner's application", async () => {
+        await seedKycAccounts();
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), "ownerApplications/owner-2"), {
+                ownerId: "owner-2",
+                status: "PENDING_REVIEW"
+            });
+        });
+        await assertFails(getDoc(doc(ownerContext().firestore(), "ownerApplications/owner-2")));
+    });
+});
 
 describe("SplitStay transactional room bed counters", () => {
     const roomDocumentPath = `properties/${PROPERTY_ID}/rooms/${ROOM_ID}`;
