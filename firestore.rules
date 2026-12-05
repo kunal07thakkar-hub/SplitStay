@@ -1137,7 +1137,11 @@ function validBedRelease(propertyId, roomId, bedId) {
     // Global, immutable claims prevent one bank UTR from being reused
     // for another booking or after a rejected token-payment attempt.
     match /paymentUtrClaims/{utr} {
-      allow read: if activeStudent() && resource.data.studentId == request.auth.uid;
+      allow read: if activeStudent()
+        && (
+          !exists(/databases/$(database)/documents/paymentUtrClaims/$(utr))
+          || resource.data.studentId == request.auth.uid
+        );
       allow create: if validStudentPaymentUtrClaimCreate(utr);
       allow update, delete: if false;
     }
