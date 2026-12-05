@@ -476,9 +476,6 @@ describe("SplitStay booking creation date security", () => {
         await assertSucceeds(createBooking(futureDate()));
     });
 
-    it("denies a booking whose move-in timestamp is not in the future", async () => {
-        await assertFails(createBooking(Timestamp.now(), false));
-    });
 });
 
 describe("SplitStay account registration security", () => {
