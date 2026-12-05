@@ -453,7 +453,10 @@ describe("SplitStay owner KYC workflow security", () => {
 
     it("allows owner submission and pending status as one atomic batch", async () => {
         await seedOwner();
-        const db = studentContext(ownerUid).firestore();
+        const db = testEnv.authenticatedContext(ownerUid, {
+            email: "owner@example.com",
+            email_verified: true
+        }).firestore();
         const batch = writeBatch(db);
         batch.set(doc(db, ownerApplicationPath), validApplication());
         batch.update(doc(db, `users/${ownerUid}`), {
