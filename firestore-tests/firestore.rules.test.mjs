@@ -164,6 +164,7 @@ async function seedScenario({
 
             tokenAmount: 1000,
             tokenPaymentStatus,
+            tokenPaymentDeadline: futureDate(1),
             tokenPaymentAttemptStatus: attemptStatus,
             tokenPaymentRetryCount: retryCount,
             tokenPaymentRetryDeadline:
@@ -319,6 +320,39 @@ async function ownerRejectsTokenPayment() {
         verifiedAt: serverTimestamp(),
         verifiedBy: OWNER_ID,
         rejectionReason: "Incorrect payment details"
+    });
+
+    await batch.commit();
+}
+
+async function studentSubmitsTokenPayment(utr, targetBookingId = BOOKING_ID) {
+    const db = studentContext().firestore();
+    const targetBookingPath = `bookings/${targetBookingId}`;
+    const batch = writeBatch(db);
+
+    batch.set(doc(db, `paymentUtrClaims/${utr}`), {
+        utr,
+        createdAt: serverTimestamp()
+    });
+    batch.set(doc(db, `${targetBookingPath}/paymentAttempts/${utr}`), {
+        attemptId: utr,
+        bookingId: targetBookingId,
+        studentId: STUDENT_ID,
+        ownerId: OWNER_ID,
+        amount: 1000,
+        utr,
+        proofImageUrl: null,
+        status: "SUBMITTED",
+        submittedAt: serverTimestamp(),
+        verifiedAt: null,
+        verifiedBy: null,
+        rejectionReason: null
+    });
+    batch.update(doc(db, targetBookingPath), {
+        tokenPaymentAttemptStatus: "SUBMITTED",
+        lastPaymentAttemptId: utr,
+        tokenPaymentRetryDeadline: null,
+        updatedAt: serverTimestamp()
     });
 
     await batch.commit();
@@ -1448,6 +1482,48 @@ describe("SplitStay two-step booking cancellation security", () => {
         assert.equal(booking.status, "CANCELLED");
         assert.equal(bed.status, "AVAILABLE");
         assert.equal("activeBookingId" in bed, false);
+    });
+
+    it("allows a student to submit a token payment with a unique UTR claim", async () => {
+        await seedScenario();
+
+        await assertSucceeds(studentSubmitsTokenPayment("ABC123456789"));
+    });
+
+    it("denies reuse of a token payment UTR across different bookings", async () => {
+        await seedScenario();
+        await assertSucceeds(studentSubmitsTokenPayment("ABC123456789"));
+
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), "bookings/booking-2"), {
+                studentId: STUDENT_ID,
+                ownerId: OWNER_ID,
+                status: "PENDING",
+                ownerDecisionStatus: "APPROVED",
+                tokenPaymentStatus: "PENDING",
+                tokenPaymentDeadline: futureDate(1),
+                tokenPaymentAttemptStatus: "NONE",
+                tokenPaymentRetryCount: 0,
+                tokenPaymentRetryDeadline: null,
+                lastPaymentAttemptId: "",
+                tokenAmount: 1000,
+                updatedAt: Timestamp.now()
+            });
+        });
+
+        await assertFails(
+            studentSubmitsTokenPayment("ABC123456789", "booking-2")
+        );
+    });
+
+    it("denies a token UTR claim without a matching payment attempt", async () => {
+        await seedScenario();
+        const db = studentContext().firestore();
+
+        await assertFails(setDoc(doc(db, "paymentUtrClaims/ABC123456789"), {
+            utr: "ABC123456789",
+            createdAt: serverTimestamp()
+        }));
     });
 
     it("allows the owner to verify a submitted token payment", async () => {
