@@ -1596,6 +1596,11 @@ allow update: if
           return /databases/$(database)/documents/bookings/$(bookingId)/rentCycles/$(cycleId)/paymentAttempts/_pending;
         }
 
+        function rentPaymentIsPending() {
+          return exists(rentPendingLockPath())
+            && get(rentPendingLockPath()).data.status == "SUBMITTED";
+        }
+
         allow read: if (
             activeStudent()
             && resource.data.studentId == request.auth.uid
@@ -1718,6 +1723,7 @@ allow update: if
             && rentBooking().status in ["APPROVED", "COMPLETED"]
             && rentBooking().tokenPaymentStatus == "VERIFIED"
             && resource.data.ownerId == request.auth.uid
+            && !rentPaymentIsPending()
             && after.diff(resource.data).affectedKeys().hasOnly([
               "periodStart", "periodEnd", "dueDate", "graceEndDate",
               "amountDue", "tokenCreditApplied", "balance", "creditAmount", "status",
@@ -1799,6 +1805,7 @@ allow update: if
             && rentBooking().updatedAt is timestamp
             && rentBooking().updatedAt < rentBooking().moveInDateAt
             && resource.data.ownerId == request.auth.uid
+            && !rentPaymentIsPending()
             && after.diff(resource.data).affectedKeys().hasOnly([
               "amountDue", "tokenCreditApplied", "balance",
               "creditAmount", "status", "adjustmentReason", "updatedAt"
