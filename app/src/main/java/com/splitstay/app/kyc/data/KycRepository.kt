@@ -13,6 +13,9 @@ class KycRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) {
+    val currentUid: String?
+        get() = auth.currentUser?.uid
+
     private fun applicationRef(uid: String) =
         firestore.collection("ownerApplications").document(uid)
 
