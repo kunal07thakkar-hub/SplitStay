@@ -1329,6 +1329,7 @@ function validBedRelease(propertyId, roomId, bedId) {
         }
 
         function validRoomBedCountDecrement() {
+          let bed = get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data;
           return ownsRoom(propertyId, roomId)
             && resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
             && resource.data.bedCount is int
@@ -1341,10 +1342,10 @@ function validBedRelease(propertyId, roomId, bedId) {
             && request.resource.data.lastBedMutation.bedId.size() > 0
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["bedCount", "lastBedMutation", "updatedAt"])
             && exists(roomBedPath(request.resource.data.lastBedMutation.bedId))
-            && get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data.ownerUid == request.auth.uid
-            && get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data.status == "AVAILABLE"
-            && !("activeBookingId" in get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data)
-            && !("lockedByStudentId" in get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data)
+            && bed.ownerUid == request.auth.uid
+            && bed.status == "AVAILABLE"
+            && !("activeBookingId" in bed)
+            && !("lockedByStudentId" in bed)
             && !existsAfter(roomBedPath(request.resource.data.lastBedMutation.bedId))
             && request.resource.data.updatedAt is timestamp;
         }
@@ -1370,10 +1371,10 @@ function validBedRelease(propertyId, roomId, bedId) {
           ]);
 
         allow update: if (
-          ownsRoom(propertyId, roomId)
+          !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(["bedCount", "lastBedMutation"])
+          && ownsRoom(propertyId, roomId)
           && resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
-          && request.resource.data.bedCount == resource.data.bedCount
-          && request.resource.data.lastBedMutation == resource.data.lastBedMutation
           && request.resource.data.ownerUid == resource.data.ownerUid
           && request.resource.data.roomNumber == resource.data.roomNumber
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -1382,9 +1383,18 @@ function validBedRelease(propertyId, roomId, bedId) {
           && request.resource.data.capacity is int
           && request.resource.data.capacity > 0
           && request.resource.data.capacity >= resource.data.bedCount
-        ) || validRoomBedCounterMigration()
-          || validRoomBedCountIncrement()
-          || validRoomBedCountDecrement();
+        ) || (
+          !resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
+          && validRoomBedCounterMigration()
+        ) || (
+          request.resource.data.lastBedMutation is map
+          && request.resource.data.lastBedMutation.type == "ADD"
+          && validRoomBedCountIncrement()
+        ) || (
+          request.resource.data.lastBedMutation is map
+          && request.resource.data.lastBedMutation.type == "DELETE"
+          && validRoomBedCountDecrement()
+        );
 
         allow delete: if ownsRoom(propertyId, roomId)
           && resource.data.bedCount is int
