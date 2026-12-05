@@ -498,7 +498,7 @@ private fun StudentBookingCard(
                     booking.status == "REJECTED" ->
                         "This booking request was rejected."
                     booking.status == "CANCELLED" ->
-                        "You cancelled this booking request. Bed release is handled separately and may still be processing."
+                        "You cancelled this booking request. Bed availability is updated separately."
                     booking.status == "COMPLETED" ->
                         "This stay has been completed."
                     requiresTokenPayment ->
