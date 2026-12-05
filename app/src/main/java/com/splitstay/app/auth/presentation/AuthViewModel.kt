@@ -444,7 +444,7 @@ class AuthViewModel(
                         AuthUiState.OwnerKycRequired
 
                     profile.role == "OWNER" &&
-                            profile.accountStatus == "PENDING_APPROVAL" ->
+                            profile.accountStatus in listOf("PENDING_APPROVAL", "REJECTED") ->
                         AuthUiState.OwnerPendingApproval
 
                     profile.role == "OWNER" &&
