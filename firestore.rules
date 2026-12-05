@@ -307,7 +307,14 @@ service cloud.firestore {
       let after = request.resource.data;
 
       // Step 1: cancel only the booking. Bed release is a separate write.
-      return activeStudent()
+      // Check required fields first so malformed legacy documents are denied
+      // cleanly rather than causing a missing-field evaluation error.
+      return before.keys().hasAll([
+          "studentId", "status", "ownerDecisionStatus",
+          "tokenPaymentStatus", "tokenPaymentAttemptStatus", "moveInDateAt"
+        ])
+        && after.keys().hasAll(["status", "updatedAt"])
+        && activeStudent()
         && before.studentId == request.auth.uid
         && before.status in ["PENDING", "APPROVED"]
         && before.ownerDecisionStatus in ["PENDING", "APPROVED"]
@@ -328,18 +335,43 @@ service cloud.firestore {
       roomId,
       bedId
     ) {
-      let bookingId = resource.data.activeBookingId;
+      // Validate the bed shape before accessing fields that may be absent
+      // on legacy or partially populated bed documents.
+      return resource.data.keys().hasAll([
+          "status", "activeBookingId", "ownerUid"
+        ])
+        && request.resource.data.keys().hasAll([
+          "status", "ownerUid", "expectedAvailableDate",
+          "expectedAvailableAt", "updatedAt"
+        ])
+        && resource.data.activeBookingId is string
+        && validStudentBedCancellationReleaseForBooking(
+          resource.data.activeBookingId,
+          propertyId,
+          roomId,
+          bedId
+        );
+    }
+
+    function validStudentBedCancellationReleaseForBooking(
+      bookingId,
+      propertyId,
+      roomId,
+      bedId
+    ) {
       let bookingRef = bookingPath(bookingId);
 
       return activeStudent()
         && resource.data.status in ["LOCKED", "OCCUPIED"]
-        && resource.data.activeBookingId is string
         && resource.data.ownerUid is string
         && request.resource.data.status == "AVAILABLE"
         && request.resource.data.ownerUid == resource.data.ownerUid
         && (
           resource.data.status != "LOCKED"
-          || resource.data.lockedByStudentId == request.auth.uid
+          || (
+            resource.data.keys().hasAll(["lockedByStudentId"])
+            && resource.data.lockedByStudentId == request.auth.uid
+          )
         )
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "status", "activeBookingId", "lockedByStudentId",
@@ -351,6 +383,11 @@ service cloud.firestore {
         && request.resource.data.expectedAvailableAt == null
         && request.resource.data.updatedAt is timestamp
         && exists(bookingRef)
+        && get(bookingRef).data.keys().hasAll([
+          "studentId", "ownerId", "propertyId", "roomId", "bedId",
+          "status", "ownerDecisionStatus", "tokenPaymentStatus",
+          "tokenPaymentAttemptStatus", "moveInDateAt", "updatedAt"
+        ])
         && get(bookingRef).data.studentId == request.auth.uid
         && get(bookingRef).data.ownerId == resource.data.ownerUid
         && get(bookingRef).data.propertyId == propertyId
@@ -1148,11 +1185,14 @@ service cloud.firestore {
 
 
 allow update: if
-  (
-    request.resource.data.status == "AVAILABLE"
-    && resource.data.status in ["LOCKED", "OCCUPIED"]
-  )
-  ? (
+  resource.data.keys().hasAll(["status"])
+  && request.resource.data.keys().hasAll(["status"])
+  && (
+    (
+      request.resource.data.status == "AVAILABLE"
+      && resource.data.status in ["LOCKED", "OCCUPIED"]
+    )
+    ? (
       // Student cancellation: release the bed after booking cancellation.
       (
         resource.data.status in ["LOCKED", "OCCUPIED"]
@@ -1194,7 +1234,7 @@ allow update: if
         && validBedRelease(propertyId, roomId, bedId)
       )
     )
-  : (
+    : (
       // Student locks an available bed.
       (
         resource.data.status == "AVAILABLE"
@@ -1279,29 +1319,33 @@ allow update: if
 
 
 allow update: if
-  request.resource.data.status == "CANCELLED"
-  ? validStudentBookingCancellation(bookingId)
-  : (
-      activeStudent()
-      && (
-        validStudentPaymentBookingUpdate(bookingId)
-        || validStudentMoveOutRequest()
-        || validStudentExtensionRequest()
-        || validLazyBookingCompletion(bookingId)
-      )
-      || (
-        approvedOwner()
+  resource.data.keys().hasAll(["status"])
+  && request.resource.data.keys().hasAll(["status"])
+  && (
+    request.resource.data.status == "CANCELLED"
+    ? validStudentBookingCancellation(bookingId)
+    : (
+        activeStudent()
         && (
-          validOwnerPaymentRejection(bookingId)
-          || validOwnerPaymentVerification(bookingId)
-          || validOwnerBookingDecision(bookingId)
-          || validOwnerMoveOutDecision(bookingId)
-          || validOwnerExtensionDecision(bookingId)
-          || validEarlyVacancyConfirmation(bookingId)
+          validStudentPaymentBookingUpdate(bookingId)
+          || validStudentMoveOutRequest()
+          || validStudentExtensionRequest()
           || validLazyBookingCompletion(bookingId)
         )
+        || (
+          approvedOwner()
+          && (
+            validOwnerPaymentRejection(bookingId)
+            || validOwnerPaymentVerification(bookingId)
+            || validOwnerBookingDecision(bookingId)
+            || validOwnerMoveOutDecision(bookingId)
+            || validOwnerExtensionDecision(bookingId)
+            || validEarlyVacancyConfirmation(bookingId)
+            || validLazyBookingCompletion(bookingId)
+          )
+        )
       )
-    );
+  );
 
 
   match /paymentAttempts/{attemptId} {
