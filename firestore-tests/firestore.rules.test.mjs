@@ -327,6 +327,89 @@ after(async () => {
     await testEnv.cleanup();
 });
 
+
+describe("SplitStay account registration security", () => {
+    it("allows an owner to create a pending-KYC profile and public profile", async () => {
+        const email = "owner-registration@example.com";
+        const db = testEnv.authenticatedContext("new-owner", {
+            email,
+            email_verified: true
+        }).firestore();
+
+        const batch = writeBatch(db);
+        batch.set(doc(db, "users/new-owner"), {
+            uid: "new-owner",
+            email,
+            fullName: "New Owner",
+            phoneNumber: "9999999999",
+            role: "OWNER",
+            accountStatus: "PENDING_KYC",
+            propertyName: "Example PG"
+        });
+        batch.set(doc(db, "publicProfiles/new-owner"), {
+            uid: "new-owner",
+            fullName: "New Owner",
+            role: "OWNER"
+        });
+
+        await assertSucceeds(batch.commit());
+    });
+
+    it("denies an owner from self-assigning approved status during registration", async () => {
+        const email = "self-approved@example.com";
+        const db = testEnv.authenticatedContext("self-approved-owner", {
+            email,
+            email_verified: true
+        }).firestore();
+
+        await assertFails(setDoc(doc(db, "users/self-approved-owner"), {
+            uid: "self-approved-owner",
+            email,
+            fullName: "Unapproved Owner",
+            phoneNumber: "9999999999",
+            role: "OWNER",
+            accountStatus: "APPROVED",
+            propertyName: ""
+        }));
+    });
+
+    it("allows a student to register only with active status", async () => {
+        const email = "new-student@example.com";
+        const db = testEnv.authenticatedContext("new-student", {
+            email,
+            email_verified: true
+        }).firestore();
+
+        await assertSucceeds(setDoc(doc(db, "users/new-student"), {
+            uid: "new-student",
+            email,
+            fullName: "New Student",
+            phoneNumber: "9999999999",
+            role: "STUDENT",
+            accountStatus: "ACTIVE",
+            propertyName: ""
+        }));
+    });
+
+    it("denies a student from registering with owner-pending status", async () => {
+        const email = "invalid-student@example.com";
+        const db = testEnv.authenticatedContext("invalid-student", {
+            email,
+            email_verified: true
+        }).firestore();
+
+        await assertFails(setDoc(doc(db, "users/invalid-student"), {
+            uid: "invalid-student",
+            email,
+            fullName: "Invalid Student",
+            phoneNumber: "9999999999",
+            role: "STUDENT",
+            accountStatus: "PENDING_KYC",
+            propertyName: ""
+        }));
+    });
+});
+
 describe("SplitStay two-step booking cancellation security", () => {
     it("denies booking cancellation while token payment is submitted", async () => {
         await seedScenario({

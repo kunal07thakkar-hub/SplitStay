@@ -1102,8 +1102,16 @@ function validBedRelease(propertyId, roomId, bedId) {
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role in ["STUDENT", "OWNER"]
-        && request.resource.data.accountStatus in ["ACTIVE", "PENDING", "APPROVED"]
+        && (
+          (
+            request.resource.data.role == "STUDENT"
+            && request.resource.data.accountStatus == "ACTIVE"
+          )
+          || (
+            request.resource.data.role == "OWNER"
+            && request.resource.data.accountStatus == "PENDING_KYC"
+          )
+        )
         && request.resource.data.fullName is string
         && request.resource.data.phoneNumber is string
         && request.resource.data.keys().hasOnly([
