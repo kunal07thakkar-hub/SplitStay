@@ -181,6 +181,7 @@ async function seedScenario({
                     : null,
 
             moveInDateAt,
+            moveInDate: moveInDateAt.toDate().toISOString().slice(0, 10),
             updatedAt: Timestamp.now(),
 
             actualVacatedDate: "",
@@ -1146,6 +1147,67 @@ describe("SplitStay rent-cycle collection-group access", () => {
         await seedRentCycle();
         const db = studentContext(OTHER_STUDENT_ID).firestore();
         await assertFails(getDoc(doc(db, cyclePath)));
+    });
+});
+
+describe("SplitStay actual vacancy date security", () => {
+    async function seedOccupiedBooking(moveInDateAt) {
+        await seedScenario({
+            bookingStatus: "APPROVED",
+            tokenPaymentStatus: "VERIFIED",
+            bedStatus: "OCCUPIED",
+            moveInDateAt
+        });
+    }
+
+    it("denies an owner from confirming vacancy before the move-in date", async () => {
+        const moveInAt = futureDate(10);
+        await seedOccupiedBooking(moveInAt);
+        const db = ownerContext().firestore();
+        const batch = writeBatch(db);
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        const todayAt = Timestamp.now();
+        const today = new Date().toISOString().slice(0, 10);
+        batch.update(doc(db, bookingPath), {
+            actualVacatedDate: yesterday,
+            earlyVacancyConfirmedAt: todayAt,
+            bedAvailableFrom: today,
+            bedAvailableAt: todayAt,
+            status: "COMPLETED",
+            updatedAt: todayAt
+        });
+        batch.update(doc(db, bedPath), {
+            expectedAvailableDate: today,
+            expectedAvailableAt: todayAt,
+            updatedAt: todayAt
+        });
+        await assertFails(batch.commit());
+    });
+
+    it("allows an owner to confirm a vacancy on or after move-in", async () => {
+        const moveInAt = pastDate();
+        await seedOccupiedBooking(moveInAt);
+        const db = ownerContext().firestore();
+        const vacatedDate = moveInAt.toDate().toISOString().slice(0, 10);
+        const availableAt = Timestamp.fromDate(
+            new Date(moveInAt.toDate().getTime() + 24 * 60 * 60 * 1000)
+        );
+        const availableDate = availableAt.toDate().toISOString().slice(0, 10);
+        const batch = writeBatch(db);
+        batch.update(doc(db, bookingPath), {
+            actualVacatedDate: vacatedDate,
+            earlyVacancyConfirmedAt: Timestamp.now(),
+            bedAvailableFrom: availableDate,
+            bedAvailableAt: availableAt,
+            status: "COMPLETED",
+            updatedAt: Timestamp.now()
+        });
+        batch.update(doc(db, bedPath), {
+            expectedAvailableDate: availableDate,
+            expectedAvailableAt: availableAt,
+            updatedAt: Timestamp.now()
+        });
+        await assertSucceeds(batch.commit());
     });
 });
 
