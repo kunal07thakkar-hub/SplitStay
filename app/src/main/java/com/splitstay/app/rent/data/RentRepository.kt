@@ -490,19 +490,22 @@ class RentRepository(
 
         val bookingReference = bookingRef(bookingId)
         val rentReference = cycleRef(bookingId, cycleId)
-        val attemptReference = attemptsRef(bookingId, cycleId).document(cleanUtr.uppercase())
+        val normalizedUtr = cleanUtr.uppercase()
+        val attemptReference = attemptsRef(bookingId, cycleId).document(normalizedUtr)
         val pendingLockReference = pendingAttemptLockRef(bookingId, cycleId)
+        val utrClaimReference = firestore.collection("rentPaymentUtrClaims").document(normalizedUtr)
 
         firestore.runTransaction { transaction ->
             val booking = transaction.get(bookingReference)
             val cycle = transaction.get(rentReference)
             val pendingLock = transaction.get(pendingLockReference)
             val existingAttempt = transaction.get(attemptReference)
+            val existingUtrClaim = transaction.get(utrClaimReference)
             if (!booking.exists() || !cycle.exists()) {
                 throw IllegalStateException("Rent record not found.")
             }
-            if (existingAttempt.exists()) {
-                throw IllegalStateException("This UTR has already been submitted for this rent cycle.")
+            if (existingAttempt.exists() || existingUtrClaim.exists()) {
+                throw IllegalStateException("This UTR has already been used for a rent payment.")
             }
             if (booking.getString("studentId") != studentUid ||
                 cycle.getString("studentId") != studentUid
@@ -529,6 +532,17 @@ class RentRepository(
 
             val now = Timestamp.now()
             transaction.set(
+                utrClaimReference,
+                mapOf(
+                    "utr" to normalizedUtr,
+                    "bookingId" to bookingId,
+                    "cycleId" to cycleId,
+                    "attemptId" to attemptReference.id,
+                    "studentId" to studentUid,
+                    "createdAt" to now
+                )
+            )
+            transaction.set(
                 pendingLockReference,
                 mapOf(
                     "attemptId" to attemptReference.id,
@@ -545,7 +559,7 @@ class RentRepository(
                     "studentId" to studentUid,
                     "ownerId" to booking.getString("ownerId").orEmpty(),
                     "amount" to roundMoney(amount),
-                    "utr" to cleanUtr,
+                    "utr" to normalizedUtr,
                     "status" to RentPaymentStatus.SUBMITTED,
                     "submittedAt" to now,
                     "verifiedAt" to null,
