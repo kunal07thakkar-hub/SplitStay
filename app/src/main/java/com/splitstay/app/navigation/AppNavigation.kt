@@ -206,7 +206,10 @@ fun AppNavigation(internetAvailable: Boolean) {
             LaunchedEffect(submissionComplete) {
                 if (submissionComplete) {
                     kycViewModel.clearSubmissionComplete()
-                    navController.navigate(OwnerPendingApproval) { launchSingleTop = true }
+                    navController.navigate(OwnerPendingApproval) {
+                        popUpTo<OwnerKycRequired> { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
             }
             OwnerKycScreen(kycViewModel = kycViewModel)
