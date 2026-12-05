@@ -13,7 +13,10 @@ class LocalKycRepository(context: Context) {
 
     fun save(application: KycApplication) {
         val json = JSONObject().apply {
+            put("ownerId", application.ownerId)
             put("ownerName", application.ownerName)
+            put("email", application.email)
+            put("phoneNumber", application.phoneNumber)
             put("propertyName", application.propertyName)
             put("propertyType", application.propertyType)
             put("propertyAddress", application.propertyAddress)
@@ -39,7 +42,10 @@ class LocalKycRepository(context: Context) {
             val json = JSONObject(saved)
 
             KycApplication(
+                ownerId = json.optString("ownerId"),
                 ownerName = json.optString("ownerName"),
+                email = json.optString("email"),
+                phoneNumber = json.optString("phoneNumber"),
                 propertyName = json.optString("propertyName"),
                 propertyType = json.optString("propertyType", "PG"),
                 propertyAddress = json.optString("propertyAddress"),
