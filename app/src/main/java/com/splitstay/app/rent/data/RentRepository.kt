@@ -237,7 +237,12 @@ class RentRepository(
                         val oldCycleReference = oldCycleDocument.reference
                         val voided = firestore.runTransaction { transaction ->
                             val current = transaction.get(oldCycleReference)
+                            val pendingLock = transaction.get(
+                                pendingAttemptLockRef(booking.id, oldCycleDocument.id)
+                            )
                             if (!current.exists() ||
+                                (pendingLock.exists() &&
+                                    pendingLock.getString("status") == RentPaymentStatus.SUBMITTED) ||
                                 (number(current, "amountDue") <= 0.009 &&
                                         current.getString("adjustmentReason") == "MOVE_OUT_OR_EXTENSION_RECALCULATION")
                             ) {
@@ -268,7 +273,14 @@ class RentRepository(
                 val reference = cycleRef(booking.id, draft.cycleId)
                 val changed = firestore.runTransaction { transaction ->
                     val existing = transaction.get(reference)
-                    if (existing.exists()) {
+                    val pendingLock = transaction.get(
+                        pendingAttemptLockRef(booking.id, draft.cycleId)
+                    )
+                    if (pendingLock.exists() &&
+                        pendingLock.getString("status") == RentPaymentStatus.SUBMITTED
+                    ) {
+                        false
+                    } else if (existing.exists()) {
                         val oldPeriodStart = existing.getString("periodStart").orEmpty()
                         val oldPeriodEnd = existing.getString("periodEnd").orEmpty()
                         val oldAmountDue = number(existing, "amountDue")
@@ -391,6 +403,9 @@ class RentRepository(
             val updated = firestore.runTransaction { transaction ->
                 val currentBooking = transaction.get(bookingRef(bookingId))
                 val currentCycle = transaction.get(reference)
+                val pendingLock = transaction.get(
+                    pendingAttemptLockRef(bookingId, cycleDocument.id)
+                )
 
                 val currentMoveIn = currentBooking.getTimestamp("moveInDateAt")
                 val currentCancelledAt = currentBooking.getTimestamp("updatedAt")
@@ -400,7 +415,9 @@ class RentRepository(
                     currentBooking.getString("ownerId") != ownerUid ||
                     currentMoveIn == null ||
                     currentCancelledAt == null ||
-                    currentCancelledAt >= currentMoveIn
+                    currentCancelledAt >= currentMoveIn ||
+                    (pendingLock.exists() &&
+                        pendingLock.getString("status") == RentPaymentStatus.SUBMITTED)
                 ) {
                     false
                 } else {
