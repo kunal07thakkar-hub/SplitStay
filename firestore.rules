@@ -1281,7 +1281,9 @@ allow update: if
           )
         )
       )
-    );allow delete: if ownsBed(propertyId, roomId, bedId)
+    );
+
+          allow delete: if ownsBed(propertyId, roomId, bedId)
             && resource.data.status == "AVAILABLE"
             && !("activeBookingId" in resource.data);
         }
