@@ -1041,6 +1041,7 @@ describe("SplitStay rent-cycle collection-group access", () => {
             balance: 9500,
             status: "PARTIALLY_PAID",
             lastPaymentAttemptId: attemptId,
+            pendingPaymentAttemptId: "",
             updatedAt: Timestamp.now()
         });
         batch.update(doc(ownerDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
@@ -1050,6 +1051,48 @@ describe("SplitStay rent-cycle collection-group access", () => {
             rejectionReason: null
         });
         await assertSucceeds(batch.commit());
+    });
+
+    it("denies a second rent payment attempt while one is pending", async () => {
+        await seedRentCycle();
+        const studentDb = studentContext().firestore();
+        const firstId = "UTR111111";
+        const secondId = "UTR222222";
+        const batch = writeBatch(studentDb);
+        batch.update(doc(studentDb, cyclePath), {
+            pendingPaymentAttemptId: firstId,
+            updatedAt: Timestamp.now()
+        });
+        batch.set(doc(studentDb, `${cyclePath}/paymentAttempts/${firstId}`), {
+            attemptId: firstId,
+            bookingId: BOOKING_ID,
+            cycleId: "2026-12",
+            studentId: STUDENT_ID,
+            ownerId: OWNER_ID,
+            amount: 500,
+            utr: firstId,
+            status: "SUBMITTED",
+            submittedAt: Timestamp.now(),
+            verifiedAt: null,
+            verifiedBy: null,
+            rejectionReason: null
+        });
+        await assertSucceeds(batch.commit());
+
+        await assertFails(setDoc(doc(studentDb, `${cyclePath}/paymentAttempts/${secondId}`), {
+            attemptId: secondId,
+            bookingId: BOOKING_ID,
+            cycleId: "2026-12",
+            studentId: STUDENT_ID,
+            ownerId: OWNER_ID,
+            amount: 500,
+            utr: secondId,
+            status: "SUBMITTED",
+            submittedAt: Timestamp.now(),
+            verifiedAt: null,
+            verifiedBy: null,
+            rejectionReason: null
+        }));
     });
 
     it("allows an owner to reject a rent payment submission", async () => {
