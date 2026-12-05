@@ -1020,6 +1020,7 @@ service cloud.firestore {
           "lastPaymentAttemptId"
         ])
         && get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId is string
+        && existsAfter(bookingPath(resource.data.activeBookingId))
         && existsAfter(paymentAttemptPath(
           resource.data.activeBookingId,
           get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId
@@ -1203,7 +1204,8 @@ service cloud.firestore {
 
 
 allow update: if
-  resource.data.keys().hasAll(["status"])
+  exists(bedPath(propertyId, roomId, bedId))
+  && resource.data.keys().hasAll(["status"])
   && request.resource.data.keys().hasAll(["status"])
   && (
     (
@@ -1337,7 +1339,8 @@ allow update: if
 
 
 allow update: if
-  resource.data.keys().hasAll(["status"])
+  exists(bookingPath(bookingId))
+  && resource.data.keys().hasAll(["status"])
   && request.resource.data.keys().hasAll(["status"])
   && (
     request.resource.data.status == "CANCELLED"
