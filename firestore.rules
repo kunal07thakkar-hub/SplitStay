@@ -1391,37 +1391,41 @@ function validBedRelease(propertyId, roomId, bedId) {
             "description", "bedCount", "lastBedMutation", "createdAt", "updatedAt"
           ]);
 
-        // Select exactly one room-update policy by the mutation marker.
-        // The conditional operator prevents unrelated, expensive bed checks
-        // from being evaluated for normal edits and counter-only attempts.
-        allow update: if request.resource.data.lastBedMutation is map
+        // First route ordinary room edits away from the counter validators.
+        // The last mutation marker is intentionally retained after add/delete,
+        // so its type alone must not classify a later normal room edit.
+        allow update: if
+          !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(["bedCount", "lastBedMutation"])
           ? (
-              request.resource.data.lastBedMutation.type == "ADD"
-                ? validRoomBedCountIncrement()
-                : (
-                    request.resource.data.lastBedMutation.type == "DELETE"
-                      ? validRoomBedCountDecrement()
+              ownsRoom(propertyId, roomId)
+              && resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
+              && request.resource.data.ownerUid == resource.data.ownerUid
+              && request.resource.data.roomNumber == resource.data.roomNumber
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                "floor", "roomType", "capacity", "description", "updatedAt"
+              ])
+              && request.resource.data.capacity is int
+              && request.resource.data.capacity > 0
+              && request.resource.data.capacity >= resource.data.bedCount
+            )
+          : (
+              request.resource.data.lastBedMutation is map
+                ? (
+                    request.resource.data.lastBedMutation.type == "ADD"
+                      ? validRoomBedCountIncrement()
                       : (
-                          !resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
-                            ? validRoomBedCounterMigration()
+                          request.resource.data.lastBedMutation.type == "DELETE"
+                            ? validRoomBedCountDecrement()
                             : (
-                                !request.resource.data.diff(resource.data).affectedKeys()
-                                  .hasAny(["bedCount", "lastBedMutation"])
-                                && ownsRoom(propertyId, roomId)
-                                && resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
-                                && request.resource.data.ownerUid == resource.data.ownerUid
-                                && request.resource.data.roomNumber == resource.data.roomNumber
-                                && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                                  "floor", "roomType", "capacity", "description", "updatedAt"
-                                ])
-                                && request.resource.data.capacity is int
-                                && request.resource.data.capacity > 0
-                                && request.resource.data.capacity >= resource.data.bedCount
+                                !resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
+                                  ? validRoomBedCounterMigration()
+                                  : false
                               )
                         )
                   )
-            )
-          : false;
+                : false
+            );
 
         allow delete: if ownsRoom(propertyId, roomId)
           && resource.data.bedCount is int
