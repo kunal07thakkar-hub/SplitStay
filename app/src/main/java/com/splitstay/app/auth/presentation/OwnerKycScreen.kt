@@ -31,10 +31,11 @@ private val KycBorder = Color(0xFFE2E8F0)
 
 @Composable
 fun OwnerKycScreen(
-    kycViewModel: KycViewModel,
-    onSubmitKyc: () -> Unit = {}
+    kycViewModel: KycViewModel
 ) {
     val savedApplication by kycViewModel.application.collectAsState()
+    val isSubmitting by kycViewModel.isSubmitting.collectAsState()
+    val submissionError by kycViewModel.errorMessage.collectAsState()
 
     var ownerName by remember { mutableStateOf(savedApplication.ownerName) }
     var propertyName by remember { mutableStateOf(savedApplication.propertyName) }
@@ -170,8 +171,7 @@ fun OwnerKycScreen(
                     tint = KycBlue
                 )
                 Text(
-                    text = "Your details are saved locally as a draft. " +
-                            "Complete the form to continue with the demo review.",
+                    text = "Your draft is saved on this device. Submission sends application details to Firebase for admin review. Selected files remain on this device and are not uploaded.",
                     color = KycText,
                     fontSize = 13.sp,
                     lineHeight = 19.sp
@@ -322,14 +322,17 @@ fun OwnerKycScreen(
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
-                text = "Privacy notice: This is a local demo. " +
-                        "Your form details are saved on this device. " +
-                        "Documents and photos are not uploaded to Firebase.",
+                text = "Privacy notice: application details are sent to Firebase. The selected identity document and property photos are not uploaded or visible to reviewers. Arrange document review separately before submitting.",
                 modifier = Modifier.padding(14.dp),
                 color = KycText,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
             )
+        }
+
+        if (submissionError != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(submissionError.orEmpty(), color = Color(0xFFDC2626), fontSize = 13.sp)
         }
 
         if (showError) {
@@ -384,9 +387,7 @@ fun OwnerKycScreen(
             title = { Text("Details Ready") },
             text = {
                 Text(
-                    "Your details passed the local form checks. " +
-                            "Continue to save this application as a demo " +
-                            "pending-review application. Nothing is sent to an admin."
+                    "Submit your application details to Firebase. An authorized administrator can review the application metadata. Your selected document and photos are not uploaded."
                 )
             },
             confirmButton = {
@@ -394,8 +395,7 @@ fun OwnerKycScreen(
                     onClick = {
                         showConfirmation = false
 
-                        // Save the latest details before continuing.
-                        kycViewModel.saveDraft(
+                        kycViewModel.submitForReview(
                             KycApplication(
                                 ownerName = ownerName,
                                 propertyName = propertyName,
@@ -405,15 +405,12 @@ fun OwnerKycScreen(
                                 pincode = pincode,
                                 identityType = identityType,
                                 documentSelected = hasIdentityDocument,
-                                propertyPhotoCount = photoCount,
-                                status = "DRAFT"
+                                propertyPhotoCount = photoCount
                             )
                         )
-
-                        onSubmitKyc()
                     }
                 ) {
-                    Text("Continue")
+                    Text(if (isSubmitting) "Submitting..." else "Submit Application")
                 }
             },
             dismissButton = {
