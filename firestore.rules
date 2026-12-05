@@ -581,7 +581,6 @@ service cloud.firestore {
         && before.status == "APPROVED"
         && before.actualVacatedDate == ""
         && after.status == "COMPLETED"
-        && validDateString(before.moveInDate)
         && validDateString(after.actualVacatedDate)
         && after.actualVacatedDate >= before.moveInDate
         && (
