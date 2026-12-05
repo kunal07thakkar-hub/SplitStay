@@ -81,7 +81,7 @@ fun StudentBookingsScreen(
             text = {
                 Text(
                     "Are you sure you want to cancel this booking request? " +
-                            "The reserved bed will become available again."
+                            "The booking will be cancelled first. The bed will be released separately after cancellation is confirmed."
                 )
             },
             confirmButton = {
@@ -498,7 +498,7 @@ private fun StudentBookingCard(
                     booking.status == "REJECTED" ->
                         "This booking request was rejected."
                     booking.status == "CANCELLED" ->
-                        "You cancelled this booking request. The bed is available again."
+                        "You cancelled this booking request. Bed release is handled separately and may still be processing."
                     booking.status == "COMPLETED" ->
                         "This stay has been completed."
                     requiresTokenPayment ->
