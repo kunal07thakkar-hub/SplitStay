@@ -17,6 +17,7 @@ import {
 
 import {
     doc,
+    collection,
     setDoc,
     getDoc,
     getDocs,
@@ -659,14 +660,14 @@ describe("SplitStay owner KYC application workflow", () => {
         await submitAsOwner();
         const adminDb = adminContext().firestore();
         const result = await assertSucceeds(getDocs(query(
-            collectionGroup(adminDb, "ownerApplications"),
+            collection(adminDb, "ownerApplications"),
             where("status", "==", "PENDING_REVIEW")
         )));
         assert.equal(result.size, 1);
 
         const studentDb = studentContext().firestore();
         await assertFails(getDocs(query(
-            collectionGroup(studentDb, "ownerApplications"),
+            collection(studentDb, "ownerApplications"),
             where("status", "==", "PENDING_REVIEW")
         )));
     });
