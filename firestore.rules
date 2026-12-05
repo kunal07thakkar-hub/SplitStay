@@ -1789,7 +1789,9 @@ allow update: if
           function validPendingLockCreate() {
             let lockAttemptId = request.resource.data.attemptId;
             let attemptRef = rentAttemptPath(lockAttemptId);
-            return request.resource.data.keys().hasAll(["attemptId", "status", "updatedAt"])
+            return exists(bookingPath(bookingId))
+              && exists(/databases/$(database)/documents/bookings/$(bookingId)/rentCycles/$(cycleId))
+              && request.resource.data.keys().hasAll(["attemptId", "status", "updatedAt"])
               && request.resource.data.keys().hasOnly(["attemptId", "status", "updatedAt"])
               && lockAttemptId is string
               && request.resource.data.updatedAt is timestamp
@@ -1884,6 +1886,9 @@ allow update: if
             && request.resource.data.status in ["VERIFIED", "REJECTED"]
             && request.resource.data.verifiedAt is timestamp
             && request.resource.data.verifiedBy == request.auth.uid
+            && existsAfter(rentPendingLockPath())
+            && getAfter(rentPendingLockPath()).data.attemptId == attemptId
+            && getAfter(rentPendingLockPath()).data.status == request.resource.data.status
             && (
               (
                 request.resource.data.status == "VERIFIED"
