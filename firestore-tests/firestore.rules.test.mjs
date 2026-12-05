@@ -19,6 +19,10 @@ import {
     doc,
     setDoc,
     getDoc,
+    getDocs,
+    collectionGroup,
+    query,
+    where,
     writeBatch,
     serverTimestamp,
     Timestamp,
@@ -551,6 +555,75 @@ describe("SplitStay owner KYC workflow security", () => {
             updatedAt: serverTimestamp()
         });
         await assertFails(batch.commit());
+    });
+});
+
+
+describe("SplitStay rent-cycle collection-group access", () => {
+    const cyclePath = `bookings/${BOOKING_ID}/rentCycles/2026-12`;
+
+    async function seedRentCycle() {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const db = context.firestore();
+            await setDoc(doc(db, `users/${STUDENT_ID}`), {
+                uid: STUDENT_ID,
+                role: "STUDENT",
+                accountStatus: "ACTIVE"
+            });
+            await setDoc(doc(db, `users/${OWNER_ID}`), {
+                uid: OWNER_ID,
+                role: "OWNER",
+                accountStatus: "APPROVED"
+            });
+            await setDoc(doc(db, bookingPath), {
+                studentId: STUDENT_ID,
+                ownerId: OWNER_ID,
+                status: "APPROVED",
+                tokenPaymentStatus: "VERIFIED"
+            });
+            await setDoc(doc(db, cyclePath), {
+                bookingId: BOOKING_ID,
+                studentId: STUDENT_ID,
+                ownerId: OWNER_ID,
+                month: "2026-12",
+                amountDue: 10000,
+                amountPaid: 0,
+                balance: 10000,
+                status: "DUE"
+            });
+        });
+    }
+
+    it("allows a student to query their rent cycles across bookings", async () => {
+        await seedRentCycle();
+        const db = studentContext().firestore();
+        const result = await assertSucceeds(
+            getDocs(query(
+                collectionGroup(db, "rentCycles"),
+                where("studentId", "==", STUDENT_ID)
+            ))
+        );
+        assert.equal(result.size, 1);
+        assert.equal(result.docs[0].id, "2026-12");
+    });
+
+    it("allows an owner to query rent cycles for their bookings", async () => {
+        await seedRentCycle();
+        const db = ownerContext().firestore();
+        const result = await assertSucceeds(
+            getDocs(query(
+                collectionGroup(db, "rentCycles"),
+                where("ownerId", "==", OWNER_ID)
+            ))
+        );
+        assert.equal(result.size, 1);
+        assert.equal(result.docs[0].id, "2026-12");
+    });
+
+    it("denies another student from reading a rent cycle", async () => {
+        await seedRentCycle();
+        const db = studentContext(OTHER_STUDENT_ID).firestore();
+        await assertFails(getDoc(doc(db, cyclePath)));
     });
 });
 
