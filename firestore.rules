@@ -1319,9 +1319,7 @@ allow update: if
 
 
 allow update: if
-  resource.data != null
-  && resource.data.keys().hasAll(["status"])
-  && request.resource != null
+  resource.data.keys().hasAll(["status"])
   && request.resource.data.keys().hasAll(["status"])
   && (
     request.resource.data.status == "CANCELLED"
