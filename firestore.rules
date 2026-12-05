@@ -198,6 +198,7 @@ service cloud.firestore {
         && b.lastPaymentAttemptId == ""
         && validDateString(b.moveInDate)
         && b.moveInDateAt is timestamp
+        && b.moveInDateAt > request.time
         && b.requestedMoveOutDate == ""
         && b.moveOutRequestStatus == "NONE"
         && b.approvedMoveOutDate == ""
