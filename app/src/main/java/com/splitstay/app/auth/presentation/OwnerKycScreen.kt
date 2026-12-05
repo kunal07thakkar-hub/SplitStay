@@ -44,7 +44,6 @@ fun OwnerKycScreen(
     var city by remember { mutableStateOf(savedApplication.city) }
     var pincode by remember { mutableStateOf(savedApplication.pincode) }
     var identityType by remember { mutableStateOf(savedApplication.identityType) }
-    var identityLastFour by remember { mutableStateOf("") }
 
     var identityDocument by remember { mutableStateOf<Uri?>(null) }
     var hasIdentityDocument by remember {
@@ -88,7 +87,6 @@ fun OwnerKycScreen(
                 propertyAddress.isNotBlank() &&
                 city.isNotBlank() &&
                 pincode.length == 6 &&
-                identityLastFour.length == 4 &&
                 hasIdentityDocument &&
                 photoCount > 0
 
@@ -263,21 +261,6 @@ fun OwnerKycScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        KycField(
-            label = "Last 4 characters of document number",
-            value = identityLastFour,
-            onValueChange = {
-                identityLastFour = it.take(4).uppercase()
-            }
-        )
-
-        Text(
-            "For this demo, enter only the last 4 characters. " +
-                    "Do not enter your full Aadhaar or PAN number.",
-            color = KycSecondary,
-            fontSize = 12.sp,
-            lineHeight = 18.sp
-        )
 
         Spacer(Modifier.height(14.dp))
 
