@@ -1529,6 +1529,26 @@ describe("SplitStay two-step booking cancellation security", () => {
         assert.equal("activeBookingId" in bed, false);
     });
 
+    it("allows a rejected token-payment retry while its retry window is active after the original deadline", async () => {
+        await seedScenario({
+            attemptStatus: "REJECTED",
+            tokenPaymentStatus: "PENDING",
+            retryCount: 1
+        });
+
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await updateDoc(doc(context.firestore(), bookingPath), {
+                tokenPaymentDeadline: Timestamp.fromDate(
+                    new Date(Date.now() - 60 * 1000)
+                )
+            });
+        });
+
+        await assertSucceeds(
+            studentSubmitsTokenPayment("RETRY123456")
+        );
+    });
+
     it("allows a student to submit a token payment with a unique UTR claim", async () => {
         await seedScenario();
 
