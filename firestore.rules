@@ -710,7 +710,21 @@ function validBedRelease(propertyId, roomId, bedId) {
         && request.resource.data.keys().hasAll(["utr", "createdAt"])
         && request.resource.data.keys().hasOnly(["utr", "createdAt"])
         && a.utr == utr
-        && utr.matches('^[A-Z0-9]{6,30}(bookingId, attemptId) {
+        && utr.matches('^[A-Z0-9]{6,30}$')
+        && a.bookingId is string
+        && a.attemptId == utr
+        && a.createdAt is timestamp
+        && exists(bookingRef)
+        && get(bookingRef).data.studentId == request.auth.uid
+        && existsAfter(attemptRef)
+        && getAfter(attemptRef).data.attemptId == utr
+        && getAfter(attemptRef).data.utr == utr
+        && getAfter(attemptRef).data.bookingId == a.bookingId
+        && getAfter(attemptRef).data.studentId == request.auth.uid
+        && getAfter(attemptRef).data.status == "SUBMITTED";
+    }
+
+    function validStudentPaymentAttemptCreate(bookingId, attemptId) {
       let bookingRef = bookingPath(bookingId);
       let beforeBooking = get(bookingRef).data;
       let afterBooking = getAfter(bookingRef).data;
@@ -749,13 +763,15 @@ function validBedRelease(propertyId, roomId, bedId) {
         ])
         && a.attemptId == attemptId
         && a.utr == attemptId
-        && attemptId.matches('^[A-Z0-9]{6,30}
+        && attemptId.matches('^[A-Z0-9]{6,30}$')
+        && existsAfter(paymentUtrClaimPath(attemptId))
+        && getAfter(paymentUtrClaimPath(attemptId)).data.utr == attemptId
+        && a.bookingId == bookingId
         && a.studentId == request.auth.uid
         && a.ownerId == beforeBooking.ownerId
         && a.amount is number
         && a.amount == beforeBooking.tokenAmount
         && a.utr is string
-        && a.utr.matches('^[A-Za-z0-9]{6,30}$')
         && (
           a.proofImageUrl == null
           || (
