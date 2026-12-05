@@ -381,7 +381,7 @@ after(async () => {
 });
 
 describe("SplitStay booking creation date security", () => {
-    async function createBooking(moveInDateAt, lockBed = true) {
+    async function createBooking(moveInDateAt) {
         await testEnv.withSecurityRulesDisabled(async (context) => {
             const db = context.firestore();
             await setDoc(doc(db, `users/${STUDENT_ID}`), {
@@ -461,14 +461,12 @@ describe("SplitStay booking creation date security", () => {
             createdAt: now,
             updatedAt: now
         });
-        if (lockBed) {
-            batch.update(doc(db, bedPath), {
-                status: "LOCKED",
-                activeBookingId: BOOKING_ID,
-                lockedByStudentId: STUDENT_ID,
-                updatedAt: now
-            });
-        }
+        batch.update(doc(db, bedPath), {
+            status: "LOCKED",
+            activeBookingId: BOOKING_ID,
+            lockedByStudentId: STUDENT_ID,
+            updatedAt: now
+        });
         await batch.commit();
     }
 
