@@ -1370,7 +1370,10 @@ function validBedRelease(propertyId, roomId, bedId) {
             "description", "bedCount", "lastBedMutation", "createdAt", "updatedAt"
           ]);
 
-        allow update: if (
+        // Keep each room update policy in its own rule expression. Firestore
+        // evaluates multiple allow statements as OR, while avoiding one large
+        // expression tree that can exhaust the evaluator on denied writes.
+        allow update: if
           !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(["bedCount", "lastBedMutation"])
           && ownsRoom(propertyId, roomId)
@@ -1382,14 +1385,13 @@ function validBedRelease(propertyId, roomId, bedId) {
           ])
           && request.resource.data.capacity is int
           && request.resource.data.capacity > 0
-          && request.resource.data.capacity >= resource.data.bedCount
-        ) || (
+          && request.resource.data.capacity >= resource.data.bedCount;
+
+        allow update: if
           !resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
-          && validRoomBedCounterMigration()
-        ) || (
-          // Do not evaluate the expensive bed-document checks for a stale
-          // ADD marker or a counter-only edit. A real add must increment the
-          // counter and replace the previous mutation marker.
+          && validRoomBedCounterMigration();
+
+        allow update: if
           resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
           && resource.data.bedCount is int
           && request.resource.data.bedCount is int
@@ -1397,10 +1399,9 @@ function validBedRelease(propertyId, roomId, bedId) {
           && request.resource.data.lastBedMutation is map
           && request.resource.data.lastBedMutation != resource.data.lastBedMutation
           && request.resource.data.lastBedMutation.type == "ADD"
-          && validRoomBedCountIncrement()
-        ) || (
-          // A real delete must decrement the counter and replace the marker.
-          // This keeps invalid counter-only updates out of the costly branch.
+          && validRoomBedCountIncrement();
+
+        allow update: if
           resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
           && resource.data.bedCount is int
           && request.resource.data.bedCount is int
@@ -1408,8 +1409,7 @@ function validBedRelease(propertyId, roomId, bedId) {
           && request.resource.data.lastBedMutation is map
           && request.resource.data.lastBedMutation != resource.data.lastBedMutation
           && request.resource.data.lastBedMutation.type == "DELETE"
-          && validRoomBedCountDecrement()
-        );
+          && validRoomBedCountDecrement();
 
         allow delete: if ownsRoom(propertyId, roomId)
           && resource.data.bedCount is int
@@ -1885,23 +1885,25 @@ allow update: if
             && after.updatedAt is timestamp;
         }
 
-        // Dispatch by the field that identifies the operation. This avoids
-        // evaluating every large validation branch for each rent-cycle write.
-        allow update: if (
-            request.resource.data.lastPaymentAttemptId
-              != resource.data.lastPaymentAttemptId
-            && validRentPaymentCycleUpdate()
-          ) || (
-            request.resource.data.adjustmentReason
-              == "MOVE_OUT_OR_EXTENSION_RECALCULATION"
-            && !rentPaymentIsPending()
-            && validRentCycleAdjustment()
-          ) || (
-            request.resource.data.adjustmentReason
-              == "BOOKING_CANCELLED_BEFORE_MOVE_IN"
-            && !rentPaymentIsPending()
-            && validCancelledBookingRentAdjustment()
-          );
+        // Keep the three mutually exclusive rent-cycle operations in
+        // separate rule expressions. Multiple allow statements are ORed by
+        // Firestore and avoid a combined expression-budget spike on denials.
+        allow update: if
+          request.resource.data.lastPaymentAttemptId
+            != resource.data.lastPaymentAttemptId
+          && validRentPaymentCycleUpdate();
+
+        allow update: if
+          request.resource.data.adjustmentReason
+            == "MOVE_OUT_OR_EXTENSION_RECALCULATION"
+          && !rentPaymentIsPending()
+          && validRentCycleAdjustment();
+
+        allow update: if
+          request.resource.data.adjustmentReason
+            == "BOOKING_CANCELLED_BEFORE_MOVE_IN"
+          && !rentPaymentIsPending()
+          && validCancelledBookingRentAdjustment();
 
         allow delete: if false;
 
