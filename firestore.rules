@@ -1191,8 +1191,10 @@ allow update: if
   )
 
   // Owner updates and owner-authorized bed operations.
+  // The bed owner check avoids expanding owner authorization for student writes.
   || (
-    approvedOwner()
+    resource.data.ownerUid == request.auth.uid
+    && approvedOwner()
     && (
       // Owner updates an available bed.
       (
