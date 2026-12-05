@@ -707,12 +707,13 @@ function validBedRelease(propertyId, roomId, bedId) {
       let bookingRef = bookingPath(a.bookingId);
       let attemptRef = paymentAttemptPath(a.bookingId, a.attemptId);
       return activeStudent()
-        && request.resource.data.keys().hasAll(["utr", "createdAt"])
-        && request.resource.data.keys().hasOnly(["utr", "createdAt"])
+        && request.resource.data.keys().hasAll(["utr", "bookingId", "attemptId", "studentId", "createdAt"])
+        && request.resource.data.keys().hasOnly(["utr", "bookingId", "attemptId", "studentId", "createdAt"])
         && a.utr == utr
         && utr.matches('^[A-Z0-9]{6,30}$')
         && a.bookingId is string
         && a.attemptId == utr
+        && a.studentId == request.auth.uid
         && a.createdAt is timestamp
         && exists(bookingRef)
         && get(bookingRef).data.studentId == request.auth.uid
@@ -1136,7 +1137,7 @@ function validBedRelease(propertyId, roomId, bedId) {
     // Global, immutable claims prevent one bank UTR from being reused
     // for another booking or after a rejected token-payment attempt.
     match /paymentUtrClaims/{utr} {
-      allow read: if activeStudent();
+      allow read: if activeStudent() && resource.data.studentId == request.auth.uid;
       allow create: if validStudentPaymentUtrClaimCreate(utr);
       allow update, delete: if false;
     }
