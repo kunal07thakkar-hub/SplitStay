@@ -1204,8 +1204,7 @@ service cloud.firestore {
 
 
 allow update: if
-  exists(bedPath(propertyId, roomId, bedId))
-  && resource.data.keys().hasAll(["status"])
+  resource.data.keys().hasAll(["status"])
   && request.resource.data.keys().hasAll(["status"])
   && (
     (
@@ -1339,8 +1338,7 @@ allow update: if
 
 
 allow update: if
-  exists(bookingPath(bookingId))
-  && resource.data.keys().hasAll(["status"])
+  resource.data.keys().hasAll(["status"])
   && request.resource.data.keys().hasAll(["status"])
   && (
     request.resource.data.status == "CANCELLED"
