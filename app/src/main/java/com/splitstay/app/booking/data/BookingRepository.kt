@@ -340,8 +340,14 @@
             uid: String
         ): Flow<List<Booking>> = callbackFlow {
             launch {
+                if (field == "studentId") {
+                    runCatching {
+                        retryCancelledBookingBedReleases(field, uid)
+                    }
+                }
+                // Keep the existing scheduled bed-release check independent:
+                // a cancellation-recovery error must not block normal releases.
                 runCatching {
-                    retryCancelledBookingBedReleases(field, uid)
                     releaseDueBeds(field, uid)
                 }
             }
