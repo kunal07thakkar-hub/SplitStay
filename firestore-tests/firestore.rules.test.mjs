@@ -580,7 +580,12 @@ describe("SplitStay rent-cycle collection-group access", () => {
                 studentId: STUDENT_ID,
                 ownerId: OWNER_ID,
                 status: "APPROVED",
-                tokenPaymentStatus: "VERIFIED"
+                tokenPaymentStatus: "VERIFIED",
+                monthlyRent: 10000,
+                tokenAmount: 1000,
+                propertyId: PROPERTY_ID,
+                propertyName: "Example PG",
+                studentName: "Student One"
             });
             await setDoc(doc(db, cyclePath), {
                 bookingId: BOOKING_ID,
@@ -598,6 +603,69 @@ describe("SplitStay rent-cycle collection-group access", () => {
             });
         });
     }
+
+
+    it("allows only the owner to create a valid rent cycle for a verified booking", async () => {
+        await seedRentCycle();
+        const ownerDb = ownerContext().firestore();
+        const now = Timestamp.now();
+        await assertSucceeds(setDoc(
+            doc(ownerDb, `bookings/${BOOKING_ID}/rentCycles/2027-01`),
+            {
+                bookingId: BOOKING_ID,
+                studentId: STUDENT_ID,
+                studentName: "Student One",
+                ownerId: OWNER_ID,
+                propertyId: PROPERTY_ID,
+                propertyName: "Example PG",
+                month: "2027-01",
+                periodStart: "2027-01-01",
+                periodEnd: "2027-01-31",
+                dueDate: "2027-01-01",
+                graceEndDate: "2027-01-05",
+                monthlyRent: 10000,
+                amountDue: 10000,
+                tokenCreditApplied: 0,
+                amountPaid: 0,
+                balance: 10000,
+                creditAmount: 0,
+                status: "DUE",
+                adjustmentReason: "",
+                lastPaymentAttemptId: "",
+                createdAt: now,
+                updatedAt: now
+            }
+        ));
+
+        const studentDb = studentContext().firestore();
+        await assertFails(setDoc(
+            doc(studentDb, `bookings/${BOOKING_ID}/rentCycles/2027-02`),
+            {
+                bookingId: BOOKING_ID,
+                studentId: STUDENT_ID,
+                studentName: "Student One",
+                ownerId: OWNER_ID,
+                propertyId: PROPERTY_ID,
+                propertyName: "Example PG",
+                month: "2027-02",
+                periodStart: "2027-02-01",
+                periodEnd: "2027-02-28",
+                dueDate: "2027-02-01",
+                graceEndDate: "2027-02-05",
+                monthlyRent: 10000,
+                amountDue: 10000,
+                tokenCreditApplied: 0,
+                amountPaid: 0,
+                balance: 10000,
+                creditAmount: 0,
+                status: "DUE",
+                adjustmentReason: "",
+                lastPaymentAttemptId: "",
+                createdAt: now,
+                updatedAt: now
+            }
+        ));
+    });
 
     it("allows a student to query their rent cycles across bookings", async () => {
         await seedRentCycle();
