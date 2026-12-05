@@ -911,7 +911,6 @@ describe("SplitStay rent-cycle collection-group access", () => {
                 status: "DUE",
                 adjustmentReason: "",
                 lastPaymentAttemptId: "",
-                pendingPaymentAttemptId: "",
                 updatedAt: Timestamp.now()
             });
         });
@@ -945,7 +944,6 @@ describe("SplitStay rent-cycle collection-group access", () => {
                 status: "DUE",
                 adjustmentReason: "",
                 lastPaymentAttemptId: "",
-                pendingPaymentAttemptId: "",
                 createdAt: now,
                 updatedAt: now
             }
@@ -1014,9 +1012,14 @@ describe("SplitStay rent-cycle collection-group access", () => {
         const studentDb = studentContext().firestore();
         const attemptRef = doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`);
         const submitBatch1 = writeBatch(studentDb);
-        submitBatch1.update(doc(studentDb, cyclePath), {
-            pendingPaymentAttemptId: attemptId,
+        submitBatch1.set(doc(studentDb, `${cyclePath}/paymentAttempts/_pending`), {
+
+            attemptId: attemptId,
+
+            status: "SUBMITTED",
+
             updatedAt: Timestamp.now()
+
         });
         submitBatch1.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
             attemptId,
@@ -1041,7 +1044,10 @@ describe("SplitStay rent-cycle collection-group access", () => {
             balance: 9500,
             status: "PARTIALLY_PAID",
             lastPaymentAttemptId: attemptId,
-            pendingPaymentAttemptId: "",
+            updatedAt: Timestamp.now()
+        });
+        batch.update(doc(ownerDb, `${cyclePath}/paymentAttempts/_pending`), {
+            status: "VERIFIED",
             updatedAt: Timestamp.now()
         });
         batch.update(doc(ownerDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
@@ -1059,9 +1065,14 @@ describe("SplitStay rent-cycle collection-group access", () => {
         const firstId = "UTR111111";
         const secondId = "UTR222222";
         const batch = writeBatch(studentDb);
-        batch.update(doc(studentDb, cyclePath), {
-            pendingPaymentAttemptId: firstId,
+        batch.set(doc(studentDb, `${cyclePath}/paymentAttempts/_pending`), {
+
+            attemptId: firstId,
+
+            status: "SUBMITTED",
+
             updatedAt: Timestamp.now()
+
         });
         batch.set(doc(studentDb, `${cyclePath}/paymentAttempts/${firstId}`), {
             attemptId: firstId,
@@ -1100,9 +1111,14 @@ describe("SplitStay rent-cycle collection-group access", () => {
         const attemptId = "UTR654321";
         const studentDb = studentContext().firestore();
         const submitBatch2 = writeBatch(studentDb);
-        submitBatch2.update(doc(studentDb, cyclePath), {
-            pendingPaymentAttemptId: attemptId,
+        submitBatch2.set(doc(studentDb, `${cyclePath}/paymentAttempts/_pending`), {
+
+            attemptId: attemptId,
+
+            status: "SUBMITTED",
+
             updatedAt: Timestamp.now()
+
         });
         submitBatch2.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
             attemptId,
@@ -1122,8 +1138,8 @@ describe("SplitStay rent-cycle collection-group access", () => {
 
         const ownerDb = ownerContext().firestore();
         const rejectBatch = writeBatch(ownerDb);
-        rejectBatch.update(doc(ownerDb, cyclePath), {
-            pendingPaymentAttemptId: "",
+        rejectBatch.update(doc(ownerDb, `${cyclePath}/paymentAttempts/_pending`), {
+            status: "REJECTED",
             updatedAt: Timestamp.now()
         });
         rejectBatch.update(doc(ownerDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
@@ -1141,9 +1157,14 @@ describe("SplitStay rent-cycle collection-group access", () => {
         const studentDb = studentContext().firestore();
         const attemptRef = doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`);
         const submitBatch3 = writeBatch(studentDb);
-        submitBatch3.update(doc(studentDb, cyclePath), {
-            pendingPaymentAttemptId: attemptId,
+        submitBatch3.set(doc(studentDb, `${cyclePath}/paymentAttempts/_pending`), {
+
+            attemptId: attemptId,
+
+            status: "SUBMITTED",
+
             updatedAt: Timestamp.now()
+
         });
         submitBatch3.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
             attemptId,
