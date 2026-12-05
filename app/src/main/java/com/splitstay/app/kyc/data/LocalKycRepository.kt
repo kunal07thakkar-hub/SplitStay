@@ -11,7 +11,10 @@ class LocalKycRepository(context: Context) {
         Context.MODE_PRIVATE
     )
 
-    fun save(application: KycApplication) {
+    private fun applicationKey(uid: String?): String =
+        if (uid.isNullOrBlank()) "application_anonymous" else "application_$uid"
+
+    fun save(application: KycApplication, uid: String?) {
         val json = JSONObject().apply {
             put("ownerId", application.ownerId)
             put("ownerName", application.ownerName)
@@ -30,12 +33,12 @@ class LocalKycRepository(context: Context) {
         }
 
         preferences.edit()
-            .putString("application", json.toString())
+            .putString(applicationKey(uid), json.toString())
             .apply()
     }
 
-    fun get(): KycApplication? {
-        val saved = preferences.getString("application", null)
+    fun get(uid: String?): KycApplication? {
+        val saved = preferences.getString(applicationKey(uid), null)
             ?: return null
 
         return try {
@@ -73,7 +76,7 @@ class LocalKycRepository(context: Context) {
         )
     }
 
-    fun clear() {
-        preferences.edit().clear().apply()
+    fun clear(uid: String?) {
+        preferences.edit().remove(applicationKey(uid)).apply()
     }
 }
