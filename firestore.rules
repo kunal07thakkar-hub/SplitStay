@@ -1820,9 +1820,21 @@ allow update: if
             && after.updatedAt is timestamp;
         }
 
-        allow update: if validRentPaymentCycleUpdate()
-          || validRentCycleAdjustment()
-          || validCancelledBookingRentAdjustment();
+        // Dispatch by the field that identifies the operation. This avoids
+        // evaluating every large validation branch for each rent-cycle write.
+        allow update: if (
+            request.resource.data.lastPaymentAttemptId
+              != resource.data.lastPaymentAttemptId
+            && validRentPaymentCycleUpdate()
+          ) || (
+            request.resource.data.adjustmentReason
+              == "MOVE_OUT_OR_EXTENSION_RECALCULATION"
+            && validRentCycleAdjustment()
+          ) || (
+            request.resource.data.adjustmentReason
+              == "BOOKING_CANCELLED_BEFORE_MOVE_IN"
+            && validCancelledBookingRentAdjustment()
+          );
 
         allow delete: if false;
 
