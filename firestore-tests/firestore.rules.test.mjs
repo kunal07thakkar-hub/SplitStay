@@ -954,6 +954,17 @@ describe("SplitStay rent-cycle collection-group access", () => {
     }
 
 
+    function addRentUtrClaim(batch, db, attemptId, cycleId = "2026-12") {
+        batch.set(doc(db, `rentPaymentUtrClaims/${attemptId}`), {
+            utr: attemptId,
+            bookingId: BOOKING_ID,
+            cycleId,
+            attemptId,
+            studentId: STUDENT_ID,
+            createdAt: Timestamp.now()
+        });
+    }
+
     it("allows only the owner to create a valid rent cycle for a verified booking", async () => {
         await seedRentCycle();
         const ownerDb = ownerContext().firestore();
@@ -1058,6 +1069,7 @@ describe("SplitStay rent-cycle collection-group access", () => {
             updatedAt: Timestamp.now()
 
         });
+        addRentUtrClaim(submitBatch1, studentDb, attemptId);
         submitBatch1.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
             attemptId,
             bookingId: BOOKING_ID,
@@ -1096,6 +1108,47 @@ describe("SplitStay rent-cycle collection-group access", () => {
         await assertSucceeds(batch.commit());
     });
 
+    it("denies reuse of a rent payment UTR across different rent cycles", async () => {
+        await seedRentCycle();
+        const studentDb = studentContext().firestore();
+        const attemptId = "UTRGLOBAL1";
+        const firstBatch = writeBatch(studentDb);
+        firstBatch.set(doc(studentDb, `${cyclePath}/paymentAttempts/_pending`), {
+            attemptId, status: "SUBMITTED", updatedAt: Timestamp.now()
+        });
+        addRentUtrClaim(firstBatch, studentDb, attemptId, "2026-12");
+        firstBatch.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
+            attemptId, bookingId: BOOKING_ID, cycleId: "2026-12",
+            studentId: STUDENT_ID, ownerId: OWNER_ID, amount: 500,
+            utr: attemptId, status: "SUBMITTED", submittedAt: Timestamp.now(),
+            verifiedAt: null, verifiedBy: null, rejectionReason: null
+        });
+        await assertSucceeds(firstBatch.commit());
+
+        const secondCyclePath = `bookings/${BOOKING_ID}/rentCycles/2027-01`;
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), secondCyclePath), {
+                bookingId: BOOKING_ID, studentId: STUDENT_ID, ownerId: OWNER_ID,
+                month: "2027-01", amountDue: 10000, amountPaid: 0, balance: 10000,
+                tokenCreditApplied: 0, creditAmount: 0, status: "DUE",
+                adjustmentReason: "", lastPaymentAttemptId: ""
+            });
+        });
+
+        const secondBatch = writeBatch(studentDb);
+        secondBatch.set(doc(studentDb, `${secondCyclePath}/paymentAttempts/_pending`), {
+            attemptId, status: "SUBMITTED", updatedAt: Timestamp.now()
+        });
+        addRentUtrClaim(secondBatch, studentDb, attemptId, "2027-01");
+        secondBatch.set(doc(studentDb, `${secondCyclePath}/paymentAttempts/${attemptId}`), {
+            attemptId, bookingId: BOOKING_ID, cycleId: "2027-01",
+            studentId: STUDENT_ID, ownerId: OWNER_ID, amount: 500,
+            utr: attemptId, status: "SUBMITTED", submittedAt: Timestamp.now(),
+            verifiedAt: null, verifiedBy: null, rejectionReason: null
+        });
+        await assertFails(secondBatch.commit());
+    });
+
     it("denies a second rent payment attempt while one is pending", async () => {
         await seedRentCycle();
         const studentDb = studentContext().firestore();
@@ -1111,6 +1164,7 @@ describe("SplitStay rent-cycle collection-group access", () => {
             updatedAt: Timestamp.now()
 
         });
+        addRentUtrClaim(batch, studentDb, firstId);
         batch.set(doc(studentDb, `${cyclePath}/paymentAttempts/${firstId}`), {
             attemptId: firstId,
             bookingId: BOOKING_ID,
@@ -1157,6 +1211,7 @@ describe("SplitStay rent-cycle collection-group access", () => {
             updatedAt: Timestamp.now()
 
         });
+        addRentUtrClaim(submitBatch2, studentDb, attemptId);
         submitBatch2.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
             attemptId,
             bookingId: BOOKING_ID,
@@ -1194,6 +1249,7 @@ describe("SplitStay rent-cycle collection-group access", () => {
             status: "SUBMITTED",
             updatedAt: Timestamp.now()
         });
+        addRentUtrClaim(retryBatch, studentDb, retryId);
         retryBatch.set(doc(studentDb, `${cyclePath}/paymentAttempts/${retryId}`), {
             attemptId: retryId,
             bookingId: BOOKING_ID,
@@ -1226,6 +1282,7 @@ describe("SplitStay rent-cycle collection-group access", () => {
             updatedAt: Timestamp.now()
 
         });
+        addRentUtrClaim(submitBatch3, studentDb, attemptId);
         submitBatch3.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
             attemptId,
             bookingId: BOOKING_ID,
@@ -1289,6 +1346,7 @@ describe("SplitStay rent-cycle collection-group access", () => {
             status: "SUBMITTED",
             updatedAt: Timestamp.now()
         });
+        addRentUtrClaim(submit, studentDb, attemptId);
         submit.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
             attemptId,
             bookingId: BOOKING_ID,
