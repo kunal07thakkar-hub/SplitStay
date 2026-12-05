@@ -1030,7 +1030,6 @@ function validBedRelease(propertyId, roomId, bedId) {
         ])
         && request.resource.data.updatedAt is timestamp;
     }
-
     function validBedReleaseAfterFinalPaymentRejection(propertyId, roomId, bedId) {
       // Keep document lookups behind existence and shape checks. Rules evaluate
       // let bindings eagerly, so a missing payment attempt must be a clean denial.
