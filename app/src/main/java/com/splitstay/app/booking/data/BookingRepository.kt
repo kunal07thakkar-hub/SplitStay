@@ -200,7 +200,7 @@
                     "lockedByStudentId" to FieldValue.delete(),
                     "expectedAvailableDate" to "",
                     "expectedAvailableAt" to null,
-                    "updatedAt" to Timestamp.now()
+                    "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
 
