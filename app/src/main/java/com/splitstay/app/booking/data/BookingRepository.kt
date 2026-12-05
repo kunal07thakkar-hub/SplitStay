@@ -977,6 +977,9 @@
                     utrClaimRef,
                     mapOf(
                         "utr" to cleanUtr,
+                        "bookingId" to bookingId,
+                        "attemptId" to attemptRef.id,
+                        "studentId" to studentUid,
                         "createdAt" to now
                     )
                 )
