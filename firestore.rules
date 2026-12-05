@@ -1259,6 +1259,7 @@ function validBedRelease(propertyId, roomId, bedId) {
             && get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data.ownerUid == request.auth.uid
             && get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data.status == "AVAILABLE"
             && !("activeBookingId" in get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data)
+            && !("lockedByStudentId" in get(roomBedPath(request.resource.data.lastBedMutation.bedId)).data)
             && !existsAfter(roomBedPath(request.resource.data.lastBedMutation.bedId))
             && request.resource.data.updatedAt is timestamp;
         }
@@ -1454,6 +1455,7 @@ allow update: if
           allow delete: if ownsBed(propertyId, roomId, bedId)
             && resource.data.status == "AVAILABLE"
             && !("activeBookingId" in resource.data)
+            && !("lockedByStudentId" in resource.data)
             && get(roomPath(propertyId, roomId)).data.bedCount is int
             && getAfter(roomPath(propertyId, roomId)).data.bedCount
               == get(roomPath(propertyId, roomId)).data.bedCount - 1
