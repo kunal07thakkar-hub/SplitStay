@@ -1230,6 +1230,7 @@ function validBedRelease(propertyId, roomId, bedId) {
             && resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
             && resource.data.bedCount is int
             && request.resource.data.bedCount == resource.data.bedCount + 1
+            && request.resource.data.bedCount <= resource.data.capacity
             && request.resource.data.lastBedMutation is map
             && request.resource.data.lastBedMutation.keys().hasAll(["type", "bedId"])
             && request.resource.data.lastBedMutation.type == "ADD"
@@ -1324,6 +1325,8 @@ function validBedRelease(propertyId, roomId, bedId) {
             && get(roomPath(propertyId, roomId)).data.bedCount is int
             && getAfter(roomPath(propertyId, roomId)).data.bedCount
               == get(roomPath(propertyId, roomId)).data.bedCount + 1
+            && getAfter(roomPath(propertyId, roomId)).data.bedCount
+              <= get(roomPath(propertyId, roomId)).data.capacity
             && getAfter(roomPath(propertyId, roomId)).data.lastBedMutation.type == "ADD"
             && getAfter(roomPath(propertyId, roomId)).data.lastBedMutation.bedId == bedId
             && request.resource.data.keys().hasOnly([
