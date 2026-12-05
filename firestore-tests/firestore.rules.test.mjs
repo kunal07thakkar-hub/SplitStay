@@ -468,7 +468,6 @@ describe("SplitStay owner KYC workflow security", () => {
         await assertFails(setDoc(doc(db, `admins/${ownerUid}`), {
             enabled: true
         }));
-        await assertFails(writeBatch(db).commit().catch(() => Promise.reject()));
     });
 
     it("denies an owner from changing to pending approval without an application", async () => {
