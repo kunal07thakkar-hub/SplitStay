@@ -937,12 +937,6 @@
                 val paymentDeadline =
                     booking.getTimestamp("tokenPaymentDeadline")
 
-                if (paymentDeadline == null || paymentDeadline <= now) {
-                    throw IllegalStateException(
-                        "The token payment deadline has expired. Contact the owner."
-                    )
-                }
-
                 if (attemptStatus == "SUBMITTED") {
                     throw IllegalStateException(
                         "Your payment submission is already awaiting owner verification."
@@ -950,6 +944,11 @@
                 }
 
                 if (retryCount == 0) {
+                    if (paymentDeadline == null || paymentDeadline <= now) {
+                        throw IllegalStateException(
+                            "The token payment deadline has expired. Contact the owner."
+                        )
+                    }
                     if (attemptStatus != "NONE") {
                         throw IllegalStateException(
                             "Your payment cannot be submitted in its current state."
@@ -959,7 +958,8 @@
                     val retryDeadline =
                         booking.getTimestamp("tokenPaymentRetryDeadline")
 
-                    if (retryCount > MAX_PAYMENT_RETRIES ||
+                    if (retryCount < 0 ||
+                        retryCount > MAX_PAYMENT_RETRIES ||
                         attemptStatus != "REJECTED" ||
                         retryDeadline == null ||
                         retryDeadline <= now
