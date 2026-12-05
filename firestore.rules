@@ -1500,25 +1500,31 @@ allow update: if
     request.resource.data.status == "CANCELLED"
     ? validStudentBookingCancellation(bookingId)
     : (
-        activeStudent()
-        && (
-          validStudentPaymentBookingUpdate(bookingId)
-          || validStudentMoveOutRequest()
-          || validStudentExtensionRequest()
-          || validLazyBookingCompletion(bookingId)
-        )
-        || (
-          approvedOwner()
-          && (
-            validOwnerPaymentRejection(bookingId)
-            || validOwnerPaymentVerification(bookingId)
-            || validOwnerBookingDecision(bookingId)
-            || validOwnerMoveOutDecision(bookingId)
-            || validOwnerExtensionDecision(bookingId)
-            || validEarlyVacancyConfirmation(bookingId)
-            || validLazyBookingCompletion(bookingId)
+        request.resource.data.status == "COMPLETED"
+        ? (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(["actualVacatedDate"])
+            ? validEarlyVacancyConfirmation(bookingId)
+            : validLazyBookingCompletion(bookingId)
           )
-        )
+        : (
+            activeStudent()
+            && (
+              validStudentPaymentBookingUpdate(bookingId)
+              || validStudentMoveOutRequest()
+              || validStudentExtensionRequest()
+            )
+            || (
+              approvedOwner()
+              && (
+                validOwnerPaymentRejection(bookingId)
+                || validOwnerPaymentVerification(bookingId)
+                || validOwnerBookingDecision(bookingId)
+                || validOwnerMoveOutDecision(bookingId)
+                || validOwnerExtensionDecision(bookingId)
+              )
+            )
+          )
       )
   );
 
