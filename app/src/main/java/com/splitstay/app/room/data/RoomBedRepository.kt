@@ -785,7 +785,11 @@ class RoomBedRepository(
             }
             val status = bed.getString("status").orEmpty()
             val activeBookingId = bed.getString("activeBookingId").orEmpty()
-            if (status != BedStatus.AVAILABLE.name || activeBookingId.isNotBlank()) {
+            val lockedByStudentId = bed.getString("lockedByStudentId").orEmpty()
+            if (status != BedStatus.AVAILABLE.name ||
+                activeBookingId.isNotBlank() ||
+                lockedByStudentId.isNotBlank()
+            ) {
                 throw IllegalStateException("Only an available bed with no active booking can be deleted.")
             }
             val bedCount = (room.getLong("bedCount") ?: 0L).toInt()
