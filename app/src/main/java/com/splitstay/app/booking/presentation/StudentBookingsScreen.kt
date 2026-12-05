@@ -80,8 +80,7 @@ fun StudentBookingsScreen(
             title = { Text("Cancel booking?") },
             text = {
                 Text(
-                    "Are you sure you want to cancel this booking request? " +
-                            "The booking will be cancelled first. The bed will be released separately after cancellation is confirmed."
+                    "Are you sure you want to cancel this booking? The booking will be cancelled first, and the bed will be released separately. Any token already paid is non-refundable and will be forfeited. No monthly rent is due for a cancellation before move-in."
                 )
             },
             confirmButton = {
