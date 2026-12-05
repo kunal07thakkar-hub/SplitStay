@@ -7,7 +7,7 @@ The owner application metadata is stored in Firestore. This workflow does not up
 There is intentionally no client-side admin registration.
 
 1. In Firebase Console, create the administrator's email/password account in Authentication.
-2. Copy that Firebase Authentication user's UID.
+2. Verify that administrator's email address, then copy the Firebase Authentication user's UID.
 3. In Firestore, create `users/{UID}` manually with these fields:
 
 | Field | Value |
