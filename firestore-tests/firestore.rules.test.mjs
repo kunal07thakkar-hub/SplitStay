@@ -230,14 +230,16 @@ async function studentBedOnlyRelease(uid = STUDENT_ID) {
 }
 
 async function readBookingAndBed() {
-    return testEnv.withSecurityRulesDisabled(async (context) => {
+    let result;
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
         const db = context.firestore();
         const [bookingSnapshot, bedSnapshot] = await Promise.all([
             getDoc(doc(db, bookingPath)),
             getDoc(doc(db, bedPath))
         ]);
 
-        return {
+        result = {
             booking: bookingSnapshot.exists()
                 ? bookingSnapshot.data()
                 : null,
@@ -246,6 +248,8 @@ async function readBookingAndBed() {
                 : null
         };
     });
+
+    return result;
 }
 
 async function ownerVerifiesTokenPayment() {
