@@ -392,6 +392,7 @@ fun OwnerKycScreen(
             },
             confirmButton = {
                 TextButton(
+                    enabled = !isSubmitting,
                     onClick = {
                         showConfirmation = false
 
