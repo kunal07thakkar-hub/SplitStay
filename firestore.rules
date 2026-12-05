@@ -1387,11 +1387,26 @@ function validBedRelease(propertyId, roomId, bedId) {
           !resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
           && validRoomBedCounterMigration()
         ) || (
-          request.resource.data.lastBedMutation is map
+          // Do not evaluate the expensive bed-document checks for a stale
+          // ADD marker or a counter-only edit. A real add must increment the
+          // counter and replace the previous mutation marker.
+          resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
+          && resource.data.bedCount is int
+          && request.resource.data.bedCount is int
+          && request.resource.data.bedCount == resource.data.bedCount + 1
+          && request.resource.data.lastBedMutation is map
+          && request.resource.data.lastBedMutation != resource.data.lastBedMutation
           && request.resource.data.lastBedMutation.type == "ADD"
           && validRoomBedCountIncrement()
         ) || (
-          request.resource.data.lastBedMutation is map
+          // A real delete must decrement the counter and replace the marker.
+          // This keeps invalid counter-only updates out of the costly branch.
+          resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
+          && resource.data.bedCount is int
+          && request.resource.data.bedCount is int
+          && request.resource.data.bedCount == resource.data.bedCount - 1
+          && request.resource.data.lastBedMutation is map
+          && request.resource.data.lastBedMutation != resource.data.lastBedMutation
           && request.resource.data.lastBedMutation.type == "DELETE"
           && validRoomBedCountDecrement()
         );
