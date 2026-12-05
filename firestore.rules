@@ -1080,10 +1080,7 @@ service cloud.firestore {
       roomId,
       bedId
     ) {
-      // Step 2: release only the bed still linked to this student's
-      // already-cancelled booking. This can be retried safely.
-      let booking = get(bookingPath(resource.data.activeBookingId)).data;
-
+      // Validate the bed update before reading its linked booking.
       return activeStudent()
         && resource.data.status in ["LOCKED", "OCCUPIED"]
         && resource.data.activeBookingId is string
@@ -1103,7 +1100,20 @@ service cloud.firestore {
           "expectedAvailableDate", "expectedAvailableAt", "updatedAt"
         ])
         && request.resource.data.updatedAt is timestamp
-        && booking.studentId == request.auth.uid
+        && validStudentBedCancellationBookingState(
+          propertyId, roomId, bedId, resource.data.activeBookingId
+        );
+    }
+
+    function validStudentBedCancellationBookingState(
+      propertyId,
+      roomId,
+      bedId,
+      bookingId
+    ) {
+      let booking = get(bookingPath(bookingId)).data;
+
+      return booking.studentId == request.auth.uid
         && booking.ownerId == resource.data.ownerUid
         && booking.propertyId == propertyId
         && booking.roomId == roomId
