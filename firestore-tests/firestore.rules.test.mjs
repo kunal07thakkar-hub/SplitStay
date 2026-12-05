@@ -68,13 +68,15 @@ function studentContext(uid = STUDENT_ID) {
 
 function ownerContext() {
     return testEnv.authenticatedContext(OWNER_ID, {
-        email_verified: true
+        email_verified: true,
+        email: "owner@example.com"
     });
 }
 
 function adminContext() {
     return testEnv.authenticatedContext(ADMIN_ID, {
-        email_verified: true
+        email_verified: true,
+        email: "admin@example.com"
     });
 }
 
