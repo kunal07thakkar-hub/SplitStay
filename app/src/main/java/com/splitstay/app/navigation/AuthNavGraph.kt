@@ -100,6 +100,8 @@ fun NavGraphBuilder.authNavGraph(
                     AuthUiState.OwnerProfileReady ->
                         onOwnerReady()
 
+                    AuthUiState.AdminReady -> onAdminReady()
+
                     else -> Unit
                 }
             }
