@@ -17,7 +17,7 @@ class KycViewModel(
 ) : ViewModel() {
 
     private val _application = MutableStateFlow(
-        localRepository.get() ?: KycApplication()
+        localRepository.get(cloudRepository.currentUid) ?: KycApplication()
     )
     val application: StateFlow<KycApplication> = _application.asStateFlow()
 
@@ -44,7 +44,7 @@ class KycViewModel(
 
     fun saveDraft(application: KycApplication) {
         val draft = application.copy(status = "DRAFT")
-        localRepository.save(draft)
+        localRepository.save(draft, cloudRepository.currentUid)
         _application.value = draft
     }
 
@@ -56,7 +56,7 @@ class KycViewModel(
                 cloudRepository.observeMyApplication().collect { remote ->
                     if (remote != null) {
                         _application.value = remote
-                        localRepository.save(remote)
+                        localRepository.save(remote, cloudRepository.currentUid)
                     }
                     _isLoading.value = false
                 }
@@ -94,7 +94,7 @@ class KycViewModel(
             _submissionComplete.value = false
             try {
                 val submitted = cloudRepository.submit(application)
-                localRepository.save(submitted)
+                localRepository.save(submitted, cloudRepository.currentUid)
                 _application.value = submitted
                 _submissionComplete.value = true
             } catch (exception: Exception) {
