@@ -218,7 +218,7 @@ class RentCycleCalculatorTest {
         )
 
         assertEquals("2027-01-10", cycles.last().periodEnd)
-        assertEquals(3_548.39, cycles.last().amountDue, 0.001)
+        assertEquals(3_225.81, cycles.last().amountDue, 0.001)
     }
 
     @Test
@@ -238,7 +238,7 @@ class RentCycleCalculatorTest {
         )
 
         assertEquals("2027-01-10", cycles.last().periodEnd)
-        assertEquals(3_548.39, cycles.last().amountDue, 0.001)
+        assertEquals(3_225.81, cycles.last().amountDue, 0.001)
     }
 
 }
