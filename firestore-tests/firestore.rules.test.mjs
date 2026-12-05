@@ -78,12 +78,16 @@ function pastDate() {
     );
 }
 
-async function seedBed(context, status = "LOCKED") {
+async function seedBed(
+    context,
+    status = "LOCKED",
+    activeBookingId = BOOKING_ID
+) {
     const db = context.firestore();
     await setDoc(doc(db, bedPath), {
         ownerUid: OWNER_ID,
         status,
-        activeBookingId: BOOKING_ID,
+        activeBookingId,
         ...(status === "LOCKED"
             ? { lockedByStudentId: STUDENT_ID }
             : {}),
@@ -431,14 +435,18 @@ describe("SplitStay two-step booking cancellation security", () => {
 
         await assertSucceeds(studentBookingOnlyCancellation());
 
+        // Simulate a failed release caused by a stale bed-to-booking link.
+        // The bed exists, but it points at a different booking, so the rules
+        // must deny release without throwing a missing-resource evaluation error.
         await testEnv.withSecurityRulesDisabled(async (context) => {
-            await deleteDoc(doc(context.firestore(), bedPath));
+            await seedBed(context, "LOCKED", "different-booking");
         });
 
         await assertFails(studentBedOnlyRelease());
 
+        // Restore the correct link and retry the same two-step release.
         await testEnv.withSecurityRulesDisabled(async (context) => {
-            await seedBed(context, "LOCKED");
+            await seedBed(context, "LOCKED", BOOKING_ID);
         });
 
         await assertSucceeds(studentBedOnlyRelease());
