@@ -15,6 +15,57 @@
     import java.time.ZoneId
     import java.util.Date
 
+
+    internal enum class CancelledBookingBedAction {
+        ALREADY_RELEASED,
+        RELEASE,
+        REFUSE
+    }
+
+    internal fun decideCancelledBookingBedAction(
+        bedExists: Boolean,
+        bedStatus: String?,
+        activeBookingId: String?,
+        bedOwnerId: String?,
+        expectedOwnerId: String,
+        lockedByStudentId: String?,
+        expectedStudentId: String,
+        bookingId: String
+    ): CancelledBookingBedAction {
+        if (!bedExists ||
+            bookingId.isBlank() ||
+            expectedOwnerId.isBlank() ||
+            expectedStudentId.isBlank() ||
+            bedOwnerId != expectedOwnerId
+        ) {
+            return CancelledBookingBedAction.REFUSE
+        }
+
+        // A genuinely available, unlinked bed needs no further update.
+        if (bedStatus == "AVAILABLE" &&
+            activeBookingId == null &&
+            lockedByStudentId == null
+        ) {
+            return CancelledBookingBedAction.ALREADY_RELEASED
+        }
+
+        // Never touch a bed belonging to another booking.
+        if (activeBookingId != bookingId) {
+            return CancelledBookingBedAction.REFUSE
+        }
+
+        if (bedStatus !in listOf("LOCKED", "OCCUPIED")) {
+            return CancelledBookingBedAction.REFUSE
+        }
+
+        if (bedStatus == "LOCKED" &&
+            lockedByStudentId != expectedStudentId
+        ) {
+            return CancelledBookingBedAction.REFUSE
+        }
+
+        return CancelledBookingBedAction.RELEASE
+    }
     data class PaymentAttempt(
         val id: String = "",
         val attemptId: String = "",
@@ -147,64 +198,86 @@
          * Retry bed releases for bookings cancelled in the first step.
          * The bed is changed only when it is still linked to that booking.
          */
+
         private suspend fun releaseCancelledBookingBed(
             bookingId: String,
             studentUid: String
         ): Boolean {
             val bookingRef = bookingReference(bookingId)
-            val booking = bookingRef.get().await()
 
-            if (!booking.exists() ||
-                booking.getString("studentId") != studentUid ||
-                booking.getString("status") != BookingStatus.CANCELLED.name
-            ) return false
+            return firestore.runTransaction { transaction ->
+                val booking = transaction.get(bookingRef)
 
-            val moveInAt = booking.getTimestamp("moveInDateAt") ?: return false
-            val cancelledAt = booking.getTimestamp("updatedAt") ?: return false
-            if (cancelledAt >= moveInAt) return false
+                if (!booking.exists() ||
+                    booking.getString("studentId") != studentUid ||
+                    booking.getString("status") != BookingStatus.CANCELLED.name
+                ) {
+                    return@runTransaction false
+                }
 
-            val propertyId = booking.getString("propertyId").orEmpty()
-            val roomId = booking.getString("roomId").orEmpty()
-            val bedId = booking.getString("bedId").orEmpty()
-            val ownerId = booking.getString("ownerId").orEmpty()
-            if (propertyId.isBlank() || roomId.isBlank() ||
-                bedId.isBlank() || ownerId.isBlank()
-            ) return false
+                val moveInAt = booking.getTimestamp("moveInDateAt")
+                    ?: return@runTransaction false
 
-            val bedRef = bedReference(propertyId, roomId, bedId)
-            val bed = bedRef.get().await()
-            if (!bed.exists()) return false
+                val cancelledAt = booking.getTimestamp("updatedAt")
+                    ?: return@runTransaction false
 
-            val linkedBookingId = bed.getString("activeBookingId")
-            if (linkedBookingId != bookingId) {
-                val bedStatus = bed.getString("status").orEmpty()
-                return (bedStatus in listOf("AVAILABLE", "NOTICE") &&
-                    linkedBookingId == null) ||
-                    (bedStatus in listOf("LOCKED", "OCCUPIED") &&
-                        !linkedBookingId.isNullOrBlank())
-            }
+                if (cancelledAt >= moveInAt) {
+                    return@runTransaction false
+                }
 
-            val bedStatus = bed.getString("status").orEmpty()
-            if (bedStatus !in listOf("LOCKED", "OCCUPIED") ||
-                bed.getString("ownerUid") != ownerId
-            ) return false
+                val propertyId = booking.getString("propertyId").orEmpty()
+                val roomId = booking.getString("roomId").orEmpty()
+                val bedId = booking.getString("bedId").orEmpty()
+                val ownerId = booking.getString("ownerId").orEmpty()
 
-            if (bedStatus == "LOCKED" &&
-                bed.getString("lockedByStudentId") != studentUid
-            ) return false
+                if (propertyId.isBlank() ||
+                    roomId.isBlank() ||
+                    bedId.isBlank() ||
+                    ownerId.isBlank()
+                ) {
+                    return@runTransaction false
+                }
 
-            bedRef.update(
-                mapOf(
-                    "status" to "AVAILABLE",
-                    "activeBookingId" to FieldValue.delete(),
-                    "lockedByStudentId" to FieldValue.delete(),
-                    "expectedAvailableDate" to "",
-                    "expectedAvailableAt" to null,
-                    "updatedAt" to FieldValue.serverTimestamp()
+                val bedRef = bedReference(propertyId, roomId, bedId)
+                val bed = transaction.get(bedRef)
+
+                val action = decideCancelledBookingBedAction(
+                    bedExists = bed.exists(),
+                    bedStatus = bed.getString("status"),
+                    activeBookingId = bed.getString("activeBookingId"),
+                    bedOwnerId = bed.getString("ownerUid"),
+                    expectedOwnerId = ownerId,
+                    lockedByStudentId = bed.getString("lockedByStudentId"),
+                    expectedStudentId = studentUid,
+                    bookingId = bookingId
                 )
-            ).await()
 
-            return true
+                when (action) {
+                    CancelledBookingBedAction.ALREADY_RELEASED -> {
+                        true
+                    }
+
+                    CancelledBookingBedAction.REFUSE -> {
+                        false
+                    }
+
+                    CancelledBookingBedAction.RELEASE -> {
+                        transaction.update(
+                            bedRef,
+                            mapOf(
+                                "status" to "AVAILABLE",
+                                "activeBookingId" to FieldValue.delete(),
+                                "lockedByStudentId" to FieldValue.delete(),
+                                "expectedAvailableDate" to "",
+                                "expectedAvailableAt" to null,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+
+                        true
+                    }
+                }
+            }.await()
         }
 
         private suspend fun retryCancelledBookingBedReleases(

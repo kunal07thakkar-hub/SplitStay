@@ -622,35 +622,60 @@ service cloud.firestore {
     // LAZY RELEASE OF BED
     // ---------------------------------------------------------
 
-    function validBedRelease(propertyId, roomId, bedId) {
-      let bookingId = resource.data.activeBookingId;
-      let bookingRef = bookingPath(bookingId);
-      let booking = get(bookingRef).data;
-      let bookingAfter = getAfter(bookingRef).data;
 
-      return (
-          (activeStudent() && booking.studentId == request.auth.uid)
-          || (approvedOwner() && booking.ownerId == request.auth.uid)
-        )
-        && resource.data.status == "OCCUPIED"
-        && resource.data.expectedAvailableAt is timestamp
-        && resource.data.expectedAvailableAt <= request.time
-        && bookingMatchesBed(booking, propertyId, roomId, bedId)
-        && booking.bedAvailableAt is timestamp
-        && booking.bedAvailableAt <= request.time
-        && booking.bedAvailableAt == resource.data.expectedAvailableAt
-        && bookingAfter.status == "COMPLETED"
-        && request.resource.data.status == "AVAILABLE"
-        && request.resource.data.expectedAvailableDate == ""
-        && request.resource.data.expectedAvailableAt == null
-        && !("activeBookingId" in request.resource.data)
-        && !("lockedByStudentId" in request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "status", "activeBookingId", "lockedByStudentId",
-          "expectedAvailableDate", "expectedAvailableAt", "updatedAt"
-        ])
-        && request.resource.data.updatedAt is timestamp;
-    }
+function validBedRelease(propertyId, roomId, bedId) {
+  return resource.data.keys().hasAll([
+      "activeBookingId", "status", "expectedAvailableAt"
+    ])
+    && resource.data.activeBookingId is string
+    && resource.data.activeBookingId != ""
+    && exists(bookingPath(resource.data.activeBookingId))
+    && existsAfter(bookingPath(resource.data.activeBookingId))
+    && get(bookingPath(resource.data.activeBookingId)).data.keys().hasAll([
+      "studentId", "ownerId", "propertyId", "roomId", "bedId",
+      "bedAvailableAt"
+    ])
+    && getAfter(bookingPath(resource.data.activeBookingId)).data.keys()
+      .hasAll(["status"])
+    && (
+      (
+        activeStudent()
+        && get(bookingPath(resource.data.activeBookingId)).data.studentId
+          == request.auth.uid
+      )
+      || (
+        approvedOwner()
+        && get(bookingPath(resource.data.activeBookingId)).data.ownerId
+          == request.auth.uid
+      )
+    )
+    && resource.data.status == "OCCUPIED"
+    && resource.data.expectedAvailableAt is timestamp
+    && resource.data.expectedAvailableAt <= request.time
+    && bookingMatchesBed(
+      get(bookingPath(resource.data.activeBookingId)).data,
+      propertyId, roomId, bedId
+    )
+    && get(bookingPath(resource.data.activeBookingId)).data.bedAvailableAt
+      is timestamp
+    && get(bookingPath(resource.data.activeBookingId)).data.bedAvailableAt
+      <= request.time
+    && get(bookingPath(resource.data.activeBookingId)).data.bedAvailableAt
+      == resource.data.expectedAvailableAt
+    && getAfter(bookingPath(resource.data.activeBookingId)).data.status
+      == "COMPLETED"
+    && request.resource.data.status == "AVAILABLE"
+    && request.resource.data.expectedAvailableDate == ""
+    && request.resource.data.expectedAvailableAt == null
+    && !("activeBookingId" in request.resource.data)
+    && !("lockedByStudentId" in request.resource.data)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      "status", "activeBookingId", "lockedByStudentId",
+      "expectedAvailableDate", "expectedAvailableAt", "updatedAt"
+    ])
+    && request.resource.data.updatedAt is timestamp;
+}
+
 
     // ---------------------------------------------------------
     // PHASE 4: TOKEN PAYMENT HELPERS (FIREBASE SPARK)
@@ -1020,6 +1045,7 @@ service cloud.firestore {
           "lastPaymentAttemptId"
         ])
         && get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId is string
+        && get(bookingPath(resource.data.activeBookingId)).data.lastPaymentAttemptId != ""
         && existsAfter(bookingPath(resource.data.activeBookingId))
         && existsAfter(paymentAttemptPath(
           resource.data.activeBookingId,
