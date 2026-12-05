@@ -1279,6 +1279,48 @@ describe("SplitStay rent-cycle collection-group access", () => {
         assert.equal(adjusted.data().balance, 0);
     });
 
+    it("denies rent-cycle recalculation while a payment is awaiting verification", async () => {
+        await seedRentCycle();
+        const studentDb = studentContext().firestore();
+        const attemptId = "UTRLOCK1";
+        const submit = writeBatch(studentDb);
+        submit.set(doc(studentDb, `${cyclePath}/paymentAttempts/_pending`), {
+            attemptId,
+            status: "SUBMITTED",
+            updatedAt: Timestamp.now()
+        });
+        submit.set(doc(studentDb, `${cyclePath}/paymentAttempts/${attemptId}`), {
+            attemptId,
+            bookingId: BOOKING_ID,
+            cycleId: "2026-12",
+            studentId: STUDENT_ID,
+            ownerId: OWNER_ID,
+            amount: 500,
+            utr: attemptId,
+            status: "SUBMITTED",
+            submittedAt: Timestamp.now(),
+            verifiedAt: null,
+            verifiedBy: null,
+            rejectionReason: null
+        });
+        await assertSucceeds(submit.commit());
+
+        const ownerDb = ownerContext().firestore();
+        await assertFails(updateDoc(doc(ownerDb, cyclePath), {
+            periodStart: "2026-12-01",
+            periodEnd: "2026-12-10",
+            dueDate: "2026-12-01",
+            graceEndDate: "2026-12-05",
+            amountDue: 4000,
+            tokenCreditApplied: 1000,
+            balance: 3000,
+            creditAmount: 0,
+            status: "DUE",
+            adjustmentReason: "MOVE_OUT_OR_EXTENSION_RECALCULATION",
+            updatedAt: Timestamp.now()
+        }));
+    });
+
     it("denies an owner from changing rent without the required adjustment reason", async () => {
         await seedRentCycle();
         const db = ownerContext().firestore();
