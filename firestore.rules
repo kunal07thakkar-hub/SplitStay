@@ -1370,46 +1370,37 @@ function validBedRelease(propertyId, roomId, bedId) {
             "description", "bedCount", "lastBedMutation", "createdAt", "updatedAt"
           ]);
 
-        // Keep each room update policy in its own rule expression. Firestore
-        // evaluates multiple allow statements as OR, while avoiding one large
-        // expression tree that can exhaust the evaluator on denied writes.
-        allow update: if
-          !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(["bedCount", "lastBedMutation"])
-          && ownsRoom(propertyId, roomId)
-          && resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
-          && request.resource.data.ownerUid == resource.data.ownerUid
-          && request.resource.data.roomNumber == resource.data.roomNumber
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            "floor", "roomType", "capacity", "description", "updatedAt"
-          ])
-          && request.resource.data.capacity is int
-          && request.resource.data.capacity > 0
-          && request.resource.data.capacity >= resource.data.bedCount;
-
-        allow update: if
-          !resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
-          && validRoomBedCounterMigration();
-
-        allow update: if
-          resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
-          && resource.data.bedCount is int
-          && request.resource.data.bedCount is int
-          && request.resource.data.bedCount == resource.data.bedCount + 1
-          && request.resource.data.lastBedMutation is map
-          && request.resource.data.lastBedMutation != resource.data.lastBedMutation
-          && request.resource.data.lastBedMutation.type == "ADD"
-          && validRoomBedCountIncrement();
-
-        allow update: if
-          resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
-          && resource.data.bedCount is int
-          && request.resource.data.bedCount is int
-          && request.resource.data.bedCount == resource.data.bedCount - 1
-          && request.resource.data.lastBedMutation is map
-          && request.resource.data.lastBedMutation != resource.data.lastBedMutation
-          && request.resource.data.lastBedMutation.type == "DELETE"
-          && validRoomBedCountDecrement();
+        // Select exactly one room-update policy by the mutation marker.
+        // The conditional operator prevents unrelated, expensive bed checks
+        // from being evaluated for normal edits and counter-only attempts.
+        allow update: if request.resource.data.lastBedMutation is map
+          ? (
+              request.resource.data.lastBedMutation.type == "ADD"
+                ? validRoomBedCountIncrement()
+                : (
+                    request.resource.data.lastBedMutation.type == "DELETE"
+                      ? validRoomBedCountDecrement()
+                      : (
+                          !resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
+                            ? validRoomBedCounterMigration()
+                            : (
+                                !request.resource.data.diff(resource.data).affectedKeys()
+                                  .hasAny(["bedCount", "lastBedMutation"])
+                                && ownsRoom(propertyId, roomId)
+                                && resource.data.keys().hasAll(["bedCount", "lastBedMutation"])
+                                && request.resource.data.ownerUid == resource.data.ownerUid
+                                && request.resource.data.roomNumber == resource.data.roomNumber
+                                && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                                  "floor", "roomType", "capacity", "description", "updatedAt"
+                                ])
+                                && request.resource.data.capacity is int
+                                && request.resource.data.capacity > 0
+                                && request.resource.data.capacity >= resource.data.bedCount
+                              )
+                        )
+                  )
+            )
+          : false;
 
         allow delete: if ownsRoom(propertyId, roomId)
           && resource.data.bedCount is int
@@ -1885,25 +1876,31 @@ allow update: if
             && after.updatedAt is timestamp;
         }
 
-        // Keep the three mutually exclusive rent-cycle operations in
-        // separate rule expressions. Multiple allow statements are ORed by
-        // Firestore and avoid a combined expression-budget spike on denials.
+        // Select one rent-cycle update policy from the changed operation.
+        // This avoids evaluating all validation paths for every rejected write.
         allow update: if
           request.resource.data.lastPaymentAttemptId
             != resource.data.lastPaymentAttemptId
-          && validRentPaymentCycleUpdate();
-
-        allow update: if
-          request.resource.data.adjustmentReason
-            == "MOVE_OUT_OR_EXTENSION_RECALCULATION"
-          && !rentPaymentIsPending()
-          && validRentCycleAdjustment();
-
-        allow update: if
-          request.resource.data.adjustmentReason
-            == "BOOKING_CANCELLED_BEFORE_MOVE_IN"
-          && !rentPaymentIsPending()
-          && validCancelledBookingRentAdjustment();
+          ? validRentPaymentCycleUpdate()
+          : (
+              request.resource.data.adjustmentReason
+                == "MOVE_OUT_OR_EXTENSION_RECALCULATION"
+                ? (
+                    !rentPaymentIsPending()
+                    ? validRentCycleAdjustment()
+                    : false
+                  )
+                : (
+                    request.resource.data.adjustmentReason
+                      == "BOOKING_CANCELLED_BEFORE_MOVE_IN"
+                    ? (
+                        !rentPaymentIsPending()
+                        ? validCancelledBookingRentAdjustment()
+                        : false
+                      )
+                    : false
+                  )
+            );
 
         allow delete: if false;
 
