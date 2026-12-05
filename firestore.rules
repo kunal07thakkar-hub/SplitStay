@@ -221,26 +221,46 @@ service cloud.firestore {
 
     function validStudentBedLock(propertyId, roomId, bedId) {
       let afterBed = request.resource.data;
-      let bookingId = afterBed.activeBookingId;
-      let booking = getAfter(bookingPath(bookingId)).data;
+      let bookingId = afterBed.get("activeBookingId", "");
 
-      return activeStudent()
+      // Do not read an after-state booking until the request has supplied a
+      // valid booking ID and that booking exists in the atomic write.
+      return (
+        activeStudent()
         && resource.data.status == "AVAILABLE"
         && afterBed.status == "LOCKED"
         && afterBed.ownerUid == resource.data.ownerUid
         && afterBed.bedNumber == resource.data.bedNumber
         && afterBed.monthlyRent == resource.data.monthlyRent
-        && afterBed.activeBookingId is string
+        && bookingId is string
+        && bookingId.size() > 0
         && afterBed.lockedByStudentId == request.auth.uid
         && afterBed.diff(resource.data).affectedKeys().hasOnly([
           "status", "activeBookingId", "lockedByStudentId", "updatedAt"
         ])
-        && booking.studentId == request.auth.uid
+      ) ? (
+        existsAfter(bookingPath(bookingId))
+          ? validStudentBedLockForBooking(
+              bookingId, propertyId, roomId, bedId, resource.data.ownerUid
+            )
+          : false
+      ) : false;
+    }
+
+    function validStudentBedLockForBooking(
+      bookingId,
+      propertyId,
+      roomId,
+      bedId,
+      expectedOwnerId
+    ) {
+      let booking = getAfter(bookingPath(bookingId)).data;
+      return booking.studentId == request.auth.uid
         && booking.status == "PENDING"
         && booking.ownerDecisionStatus == "PENDING"
         && booking.tokenPaymentStatus == "NOT_STARTED"
         && bookingMatchesBed(booking, propertyId, roomId, bedId)
-        && booking.ownerId == resource.data.ownerUid;
+        && booking.ownerId == expectedOwnerId;
     }
 
     // ---------------------------------------------------------
