@@ -680,6 +680,17 @@ describe("SplitStay transactional room bed counters", () => {
             lastBedMutation: { type: "NONE", bedId: "" },
             updatedAt: Timestamp.now()
         }));
+        const batch = writeBatch(db);
+        batch.delete(doc(db, roomDocumentPath));
+        await assertFails(batch.commit());
+    });
+
+    it("denies deleting a bed without the matching room counter decrement", async () => {
+        await seedRoom({ bedCount: 1, bedIds: ["BED-1"] });
+        const db = ownerContext().firestore();
+        const batch = writeBatch(db);
+        batch.delete(doc(db, `${roomBedsPath}/BED-1`));
+        await assertFails(batch.commit());
     });
 
     it("denies an owner from changing the counter without a bed mutation", async () => {
