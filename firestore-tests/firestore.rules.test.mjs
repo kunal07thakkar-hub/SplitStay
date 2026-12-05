@@ -380,6 +380,104 @@ after(async () => {
     await testEnv.cleanup();
 });
 
+describe("SplitStay booking creation date security", () => {
+    async function createBooking(moveInDateAt) {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const db = context.firestore();
+            await setDoc(doc(db, `users/${STUDENT_ID}`), {
+                uid: STUDENT_ID,
+                fullName: "Student One",
+                phoneNumber: "9999999999",
+                role: "STUDENT",
+                accountStatus: "ACTIVE"
+            });
+            await setDoc(doc(db, `users/${OWNER_ID}`), {
+                uid: OWNER_ID,
+                role: "OWNER",
+                accountStatus: "APPROVED"
+            });
+            await setDoc(doc(db, `properties/${PROPERTY_ID}`), {
+                ownerUid: OWNER_ID,
+                propertyName: "Example PG"
+            });
+            await setDoc(doc(db, `properties/${PROPERTY_ID}/rooms/${ROOM_ID}`), {
+                ownerUid: OWNER_ID,
+                roomNumber: "101",
+                roomType: "Shared",
+                capacity: 1
+            });
+            await setDoc(doc(db, bedPath), {
+                ownerUid: OWNER_ID,
+                bedNumber: "BED-1",
+                monthlyRent: 8000,
+                status: "AVAILABLE",
+                expectedAvailableDate: "",
+                expectedAvailableAt: null
+            });
+        });
+
+        const email = "student@example.com";
+        const db = testEnv.authenticatedContext(STUDENT_ID, {
+            email,
+            email_verified: true
+        }).firestore();
+        const batch = writeBatch(db);
+        const now = Timestamp.now();
+
+        batch.set(doc(db, bookingPath), {
+            studentId: STUDENT_ID,
+            studentName: "Student One",
+            studentEmail: email,
+            studentPhone: "9999999999",
+            ownerId: OWNER_ID,
+            propertyId: PROPERTY_ID,
+            propertyName: "Example PG",
+            roomId: ROOM_ID,
+            roomNumber: "101",
+            bedId: BED_ID,
+            bedNumber: "BED-1",
+            monthlyRent: 8000,
+            status: "PENDING",
+            moveInDate: moveInDateAt.toDate().toISOString().slice(0, 10),
+            moveInDateAt,
+            ownerDecisionStatus: "PENDING",
+            tokenAmount: 1000,
+            tokenPaymentStatus: "NOT_STARTED",
+            tokenPaymentDeadline: null,
+            tokenPaymentRetryDeadline: null,
+            tokenPaymentRetryCount: 0,
+            tokenPaymentAttemptStatus: "NONE",
+            tokenPaidAt: null,
+            lastPaymentAttemptId: "",
+            requestedMoveOutDate: "",
+            moveOutRequestStatus: "NONE",
+            approvedMoveOutDate: "",
+            requestedExtensionMoveOutDate: "",
+            requestedExtensionDays: 0,
+            extensionRequestStatus: "NONE",
+            actualVacatedDate: "",
+            bedAvailableFrom: "",
+            bedAvailableAt: null,
+            createdAt: now,
+            updatedAt: now
+        });
+        batch.update(doc(db, bedPath), {
+            status: "LOCKED",
+            activeBookingId: BOOKING_ID,
+            lockedByStudentId: STUDENT_ID,
+            updatedAt: now
+        });
+        await batch.commit();
+    }
+
+    it("allows a booking with a future move-in timestamp", async () => {
+        await assertSucceeds(createBooking(futureDate()));
+    });
+
+    it("denies a booking whose move-in timestamp is not in the future", async () => {
+        await assertFails(createBooking(Timestamp.now()));
+    });
+});
 
 describe("SplitStay account registration security", () => {
     it("allows an owner to create a pending-KYC profile and public profile", async () => {
