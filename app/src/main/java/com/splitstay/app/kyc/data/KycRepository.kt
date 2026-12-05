@@ -3,7 +3,6 @@ package com.splitstay.app.kyc.data
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -58,6 +57,7 @@ class KycRepository(
         user.reload().await()
         val currentUser = auth.currentUser ?: error("Please sign in again.")
         check(currentUser.isEmailVerified) { "Verify your email before submitting KYC." }
+        currentUser.getIdToken(true).await()
 
         val uid = currentUser.uid
         val profileSnapshot = userRef(uid).get().await()
