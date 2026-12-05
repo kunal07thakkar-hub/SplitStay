@@ -3,7 +3,7 @@ name: Firestore Rules Security Tests
 on:
   push:
     branches:
-      - fix/two-step-booking-cancellation
+      - "fix/**"
   pull_request:
     branches:
       - master
