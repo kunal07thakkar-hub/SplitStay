@@ -560,6 +560,139 @@ describe("SplitStay owner KYC workflow security", () => {
 });
 
 
+
+describe("SplitStay transactional room bed counters", () => {
+    const roomDocumentPath = `properties/${PROPERTY_ID}/rooms/${ROOM_ID}`;
+    const roomBedsPath = `${roomDocumentPath}/beds`;
+
+    async function seedRoom({ bedCount = 0, includeCounter = true, bedIds = [] } = {}) {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const db = context.firestore();
+            await setDoc(doc(db, `users/${OWNER_ID}`), {
+                uid: OWNER_ID,
+                role: "OWNER",
+                accountStatus: "APPROVED"
+            });
+            await setDoc(doc(db, `properties/${PROPERTY_ID}`), {
+                ownerUid: OWNER_ID,
+                propertyName: "Example PG"
+            });
+            await setDoc(doc(db, roomDocumentPath), {
+                ownerUid: OWNER_ID,
+                roomNumber: "101",
+                floor: "1",
+                roomType: "Shared",
+                capacity: 4,
+                description: "",
+                ...(includeCounter ? {
+                    bedCount,
+                    lastBedMutation: { type: "NONE", bedId: "" }
+                } : {}),
+                createdAt: Timestamp.now(),
+                updatedAt: Timestamp.now()
+            });
+            for (const bedId of bedIds) {
+                await setDoc(doc(db, `${roomBedsPath}/${bedId}`), {
+                    ownerUid: OWNER_ID,
+                    bedNumber: bedId,
+                    status: "AVAILABLE",
+                    monthlyRent: 8000,
+                    expectedAvailableDate: "",
+                    expectedAvailableAt: null,
+                    createdAt: Timestamp.now(),
+                    updatedAt: Timestamp.now()
+                });
+            }
+        });
+    }
+
+    it("allows adding a bed only with an atomic room counter increment", async () => {
+        await seedRoom();
+        const db = ownerContext().firestore();
+        const batch = writeBatch(db);
+        batch.update(doc(db, roomDocumentPath), {
+            bedCount: 1,
+            lastBedMutation: { type: "ADD", bedId: "BED-2" },
+            updatedAt: Timestamp.now()
+        });
+        batch.set(doc(db, `${roomBedsPath}/BED-2`), {
+            ownerUid: OWNER_ID,
+            bedNumber: "BED-2",
+            status: "AVAILABLE",
+            monthlyRent: 8000,
+            expectedAvailableDate: "",
+            expectedAvailableAt: null,
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now()
+        });
+        await assertSucceeds(batch.commit());
+    });
+
+    it("denies bed creation without the matching room counter increment", async () => {
+        await seedRoom();
+        const db = ownerContext().firestore();
+        await assertFails(setDoc(doc(db, `${roomBedsPath}/BED-2`), {
+            ownerUid: OWNER_ID,
+            bedNumber: "BED-2",
+            status: "AVAILABLE",
+            monthlyRent: 8000,
+            expectedAvailableDate: "",
+            expectedAvailableAt: null,
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now()
+        }));
+    });
+
+    it("allows deleting an available bed only with an atomic counter decrement", async () => {
+        await seedRoom({ bedCount: 1, bedIds: ["BED-1"] });
+        const db = ownerContext().firestore();
+        const batch = writeBatch(db);
+        batch.update(doc(db, roomDocumentPath), {
+            bedCount: 0,
+            lastBedMutation: { type: "DELETE", bedId: "BED-1" },
+            updatedAt: Timestamp.now()
+        });
+        batch.delete(doc(db, `${roomBedsPath}/BED-1`));
+        await assertSucceeds(batch.commit());
+    });
+
+    it("denies deleting a room while its bed counter is nonzero", async () => {
+        await seedRoom({ bedCount: 1, bedIds: ["BED-1"] });
+        const db = ownerContext().firestore();
+        const batch = writeBatch(db);
+        batch.delete(doc(db, roomDocumentPath));
+        await assertFails(batch.commit());
+    });
+
+    it("allows deleting a room only after its counter reaches zero", async () => {
+        await seedRoom();
+        const db = ownerContext().firestore();
+        const batch = writeBatch(db);
+        batch.delete(doc(db, roomDocumentPath));
+        await assertSucceeds(batch.commit());
+    });
+
+    it("allows one-time counter migration for an existing legacy room", async () => {
+        await seedRoom({ includeCounter: false, bedIds: ["BED-1"] });
+        const db = ownerContext().firestore();
+        await assertSucceeds(updateDoc(doc(db, roomDocumentPath), {
+            bedCount: 1,
+            lastBedMutation: { type: "NONE", bedId: "" },
+            updatedAt: Timestamp.now()
+        }));
+    });
+
+    it("denies an owner from changing the counter without a bed mutation", async () => {
+        await seedRoom({ bedCount: 1, bedIds: ["BED-1"] });
+        const db = ownerContext().firestore();
+        await assertFails(updateDoc(doc(db, roomDocumentPath), {
+            bedCount: 0,
+            lastBedMutation: { type: "NONE", bedId: "" },
+            updatedAt: Timestamp.now()
+        }));
+    });
+});
+
 describe("SplitStay rent-cycle collection-group access", () => {
     const cyclePath = `bookings/${BOOKING_ID}/rentCycles/2026-12`;
 
