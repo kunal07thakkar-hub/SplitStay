@@ -1711,13 +1711,13 @@ allow update: if
           && request.resource.data.updatedAt is timestamp;
 
         function validRentPaymentCycleUpdate() {
+          let booking = get(bookingPath(bookingId)).data;
           let attemptId = request.resource.data.lastPaymentAttemptId;
           let attemptRef = rentAttemptPath(attemptId);
           return approvedOwner()
-            && exists(bookingPath(bookingId))
-            && rentBooking().ownerId == request.auth.uid
-            && rentBooking().status in ["APPROVED", "COMPLETED"]
-            && rentBooking().tokenPaymentStatus == "VERIFIED"
+            && booking.ownerId == request.auth.uid
+            && booking.status in ["APPROVED", "COMPLETED"]
+            && booking.tokenPaymentStatus == "VERIFIED"
             && resource.data.ownerId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               "amountPaid", "balance", "status",
@@ -1755,15 +1755,15 @@ allow update: if
         // month's prorated amount. Reconciliation preserves verified payments
         // and exposes any overpayment as a credit instead of deleting history.
         function validRentCycleAdjustment() {
+          let booking = get(bookingPath(bookingId)).data;
           let after = request.resource.data;
           let paid = resource.data.amountPaid;
           let tokenApplied = after.tokenCreditApplied;
           let netDue = after.amountDue - tokenApplied;
           return approvedOwner()
-            && exists(bookingPath(bookingId))
-            && rentBooking().ownerId == request.auth.uid
-            && rentBooking().status in ["APPROVED", "COMPLETED"]
-            && rentBooking().tokenPaymentStatus == "VERIFIED"
+            && booking.ownerId == request.auth.uid
+            && booking.status in ["APPROVED", "COMPLETED"]
+            && booking.tokenPaymentStatus == "VERIFIED"
             && resource.data.ownerId == request.auth.uid
             && after.diff(resource.data).affectedKeys().hasOnly([
               "periodStart", "periodEnd", "dueDate", "graceEndDate",
@@ -1785,7 +1785,7 @@ allow update: if
             && tokenApplied is number
             && tokenApplied >= 0
             && tokenApplied <= after.amountDue
-            && tokenApplied <= rentBooking().tokenAmount
+            && tokenApplied <= booking.tokenAmount
             && (
               (
                 netDue > paid
@@ -1835,16 +1835,16 @@ allow update: if
         // A pre-move-in cancellation voids rent due while preserving any
         // verified rent already received as historical credit.
         function validCancelledBookingRentAdjustment() {
+          let booking = get(bookingPath(bookingId)).data;
           let after = request.resource.data;
           let paid = resource.data.amountPaid;
 
           return approvedOwner()
-            && exists(bookingPath(bookingId))
-            && rentBooking().ownerId == request.auth.uid
-            && rentBooking().status == "CANCELLED"
-            && rentBooking().moveInDateAt is timestamp
-            && rentBooking().updatedAt is timestamp
-            && rentBooking().updatedAt < rentBooking().moveInDateAt
+            && booking.ownerId == request.auth.uid
+            && booking.status == "CANCELLED"
+            && booking.moveInDateAt is timestamp
+            && booking.updatedAt is timestamp
+            && booking.updatedAt < booking.moveInDateAt
             && resource.data.ownerId == request.auth.uid
             && after.diff(resource.data).affectedKeys().hasOnly([
               "amountDue", "tokenCreditApplied", "balance",
