@@ -4,12 +4,15 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.booking.data.OwnerUpiProfile
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 
 class RentRepository(
@@ -161,6 +164,21 @@ class RentRepository(
             close(e)
         }
         awaitClose { registration?.remove() }
+    }.retryWhen { cause, attempt ->
+        val firestoreError = cause as? FirebaseFirestoreException
+        val isTemporary = firestoreError?.code in setOf(
+            FirebaseFirestoreException.Code.UNAVAILABLE,
+            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+            FirebaseFirestoreException.Code.ABORTED
+        )
+
+        if (isTemporary) {
+            val retryDelay = (1_000L * (1L shl attempt.coerceAtMost(5)))
+                .coerceAtMost(30_000L)
+            delay(retryDelay)
+        }
+
+        isTemporary
     }
 
     fun observePaymentAttempts(
