@@ -275,7 +275,9 @@ fun OwnerRentManagementScreen(
         viewModel.generateMissingCycles()
     }
 
-    val collected = state.cycles.sumOf { it.amountPaid }
+    // Token credit is rent already collected at booking time and applied to
+    // this rent ledger. Include it alongside verified rent payments.
+    val collected = state.cycles.sumOf { it.amountPaid + it.tokenCreditApplied }
     val outstanding = state.cycles.sumOf { it.balance.coerceAtLeast(0.0) }
     val overdue = state.cycles.filter { it.displayStatus() == "OVERDUE" }
         .sumOf { it.balance.coerceAtLeast(0.0) }
