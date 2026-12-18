@@ -1307,7 +1307,28 @@ function validBedRelease(propertyId, roomId, bedId) {
           "description", "monthlyRent", "createdAt"
         ]);
 
-      allow update, delete: if false;
+      // Only the approved owner may edit their own property. Ownership
+      // and creation metadata are immutable; deletion remains disabled.
+      allow update: if approvedOwner()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "propertyName", "propertyType", "genderPreference", "address",
+          "city", "pincode", "description", "monthlyRent"
+        ])
+        && request.resource.data.propertyName is string
+        && request.resource.data.propertyName.size() > 0
+        && request.resource.data.propertyType is string
+        && request.resource.data.genderPreference is string
+        && request.resource.data.address is string
+        && request.resource.data.city is string
+        && request.resource.data.pincode is string
+        && request.resource.data.description is string
+        && request.resource.data.monthlyRent is number
+        && request.resource.data.monthlyRent > 0;
+
+      allow delete: if false;
 
       // -------------------------------------------------------
       // ROOMS
@@ -1655,6 +1676,17 @@ allow update: if
 
 
   match /paymentAttempts/{attemptId} {
+        // Both parties to this booking may read its payment attempts.
+        // Students need this read for the transaction's duplicate-attempt
+        // check; owners need it to review submitted payment details.
+        allow read: if exists(bookingPath(bookingId))
+          && (
+            (activeStudent()
+              && get(bookingPath(bookingId)).data.studentId == request.auth.uid)
+            || (approvedOwner()
+              && get(bookingPath(bookingId)).data.ownerId == request.auth.uid)
+          );
+
         allow create: if validStudentPaymentAttemptCreate(bookingId, attemptId);
 
         allow update: if validOwnerPaymentAttemptUpdate(bookingId, attemptId);
@@ -1691,6 +1723,14 @@ allow update: if
             approvedOwner()
             && resource.data.ownerId == request.auth.uid
           );
+
+        // Owner-side rent generation transactionally checks whether a cycle
+        // document already exists before creating it. A missing cycle has no
+        // resource.data.ownerId, so authorize document gets through the
+        // parent booking's authoritative ownerId instead.
+        allow get: if approvedOwner()
+          && exists(bookingPath(bookingId))
+          && get(bookingPath(bookingId)).data.ownerId == request.auth.uid;
 
         // Only the property owner issues a monthly rent record. The amount is
         // capped at the monthly rent saved on the confirmed booking. A partial

@@ -122,6 +122,7 @@ fun StudentRentManagementScreen(
                             expanded = expandedKey == key,
                             isSubmitting = state.isSubmitting,
                             attempts = if (expandedKey == key) state.paymentAttempts else emptyList(),
+                            bookingLabel = if (cycle.bookingId == state.latestBookingId) "Latest confirmed booking" else "Previous booking • Payment history",
                             ownerUpiId = state.ownerUpiProfile?.upiId.orEmpty(),
                             payeeName = state.ownerUpiProfile?.payeeName.orEmpty(),
                             errorMessage = if (expandedKey == key) state.error else null,
@@ -150,6 +151,7 @@ private fun StudentRentCycleCard(
     expanded: Boolean,
     isSubmitting: Boolean,
     attempts: List<RentPaymentAttempt>,
+    bookingLabel: String? = null,
     ownerUpiId: String,
     payeeName: String,
     errorMessage: String?,
@@ -171,6 +173,7 @@ private fun StudentRentCycleCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
+            bookingLabel?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
             Text(cycle.propertyName.ifBlank { "Your booking" }, fontWeight = FontWeight.Bold)
             Text("Rent cycle: ${cycle.month}", style = MaterialTheme.typography.titleMedium)
             Text("Occupied period: ${cycle.periodStart} to ${cycle.periodEnd}")
@@ -275,7 +278,9 @@ fun OwnerRentManagementScreen(
         viewModel.generateMissingCycles()
     }
 
-    val collected = state.cycles.sumOf { it.amountPaid }
+    // Token credit is rent already collected at booking time and applied to
+    // this rent ledger. Include it alongside verified rent payments.
+    val collected = state.cycles.sumOf { it.amountPaid + it.tokenCreditApplied }
     val outstanding = state.cycles.sumOf { it.balance.coerceAtLeast(0.0) }
     val overdue = state.cycles.filter { it.displayStatus() == "OVERDUE" }
         .sumOf { it.balance.coerceAtLeast(0.0) }

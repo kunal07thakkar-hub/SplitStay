@@ -380,6 +380,109 @@ after(async () => {
     await testEnv.cleanup();
 });
 
+describe("SplitStay owner property editing security", () => {
+    const propertyDocPath = `properties/${PROPERTY_ID}`;
+
+    async function seedProperty() {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const db = context.firestore();
+            await setDoc(doc(db, `users/${OWNER_ID}`), {
+                uid: OWNER_ID,
+                role: "OWNER",
+                accountStatus: "APPROVED"
+            });
+            await setDoc(doc(db, propertyDocPath), {
+                ownerUid: OWNER_ID,
+                propertyName: "Original PG",
+                propertyType: "PG",
+                genderPreference: "Boys",
+                address: "12 Main Road",
+                city: "Ahmedabad",
+                pincode: "380001",
+                description: "Original description",
+                monthlyRent: 7000,
+                createdAt: Timestamp.now()
+            });
+        });
+    }
+
+    it("allows an approved owner to edit their own property details", async () => {
+        await seedProperty();
+        const db = ownerContext().firestore();
+        await assertSucceeds(updateDoc(doc(db, propertyDocPath), {
+            propertyName: "Updated PG",
+            monthlyRent: 8500
+        }));
+    });
+
+    it("denies an owner from changing property ownership or creation metadata", async () => {
+        await seedProperty();
+        const db = ownerContext().firestore();
+        await assertFails(updateDoc(doc(db, propertyDocPath), {
+            ownerUid: OTHER_STUDENT_ID
+        }));
+        await assertFails(updateDoc(doc(db, propertyDocPath), {
+            createdAt: Timestamp.now()
+        }));
+    });
+
+    it("denies students from editing properties", async () => {
+        await seedProperty();
+        const db = studentContext().firestore();
+        await assertFails(updateDoc(doc(db, propertyDocPath), {
+            propertyName: "Student edited this"
+        }));
+    });
+
+    it("denies an owner from editing another owner's property", async () => {
+        await seedProperty();
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), "users/owner-2"), {
+                uid: "owner-2",
+                role: "OWNER",
+                accountStatus: "APPROVED"
+            });
+        });
+        const otherOwnerDb = testEnv.authenticatedContext("owner-2", {
+            email_verified: true
+        }).firestore();
+        await assertFails(updateDoc(doc(otherOwnerDb, propertyDocPath), {
+            propertyName: "Not my property"
+        }));
+    });
+});
+
+describe("SplitStay booking payment-attempt read access", () => {
+    it("allows the booking student to read existing and missing attempt documents", async () => {
+        await seedScenario({ attemptStatus: "SUBMITTED" });
+        const db = studentContext().firestore();
+        await assertSucceeds(getDoc(doc(db, attemptPath)));
+        await assertSucceeds(getDoc(doc(db, `${bookingPath}/paymentAttempts/new-attempt`)));
+    });
+
+    it("allows the booking owner to read submitted payment attempts", async () => {
+        await seedScenario({ attemptStatus: "SUBMITTED" });
+        const db = ownerContext().firestore();
+        await assertSucceeds(getDoc(doc(db, attemptPath)));
+    });
+
+    it("denies unrelated students and owners from reading payment attempts", async () => {
+        await seedScenario({ attemptStatus: "SUBMITTED" });
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), "users/owner-2"), {
+                uid: "owner-2",
+                role: "OWNER",
+                accountStatus: "APPROVED"
+            });
+        });
+        await assertFails(getDoc(doc(studentContext(OTHER_STUDENT_ID).firestore(), attemptPath)));
+        const otherOwnerDb = testEnv.authenticatedContext("owner-2", {
+            email_verified: true
+        }).firestore();
+        await assertFails(getDoc(doc(otherOwnerDb, attemptPath)));
+    });
+});
+
 describe("SplitStay booking creation date security", () => {
     async function createBooking(moveInDateAt) {
         await testEnv.withSecurityRulesDisabled(async (context) => {
