@@ -1724,6 +1724,14 @@ allow update: if
             && resource.data.ownerId == request.auth.uid
           );
 
+        // Owner-side rent generation transactionally checks whether a cycle
+        // document already exists before creating it. A missing cycle has no
+        // resource.data.ownerId, so authorize document gets through the
+        // parent booking's authoritative ownerId instead.
+        allow get: if approvedOwner()
+          && exists(bookingPath(bookingId))
+          && get(bookingPath(bookingId)).data.ownerId == request.auth.uid;
+
         // Only the property owner issues a monthly rent record. The amount is
         // capped at the monthly rent saved on the confirmed booking. A partial
         // first/final month may therefore be lower than the monthly amount.
