@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.splitstay.app.booking.data.OwnerUpiProfile
 import com.splitstay.app.rent.data.RentCycle
 import com.splitstay.app.rent.data.RentPaymentAttempt
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.splitstay.app.rent.data.RentRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,22 @@ class RentViewModel(
     private var cyclesJob: Job? = null
     private var attemptsJob: Job? = null
 
+    private fun describeFirestoreFailure(
+        operation: String,
+        error: Throwable,
+        fallback: String
+    ): String {
+        val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+
+        return if (firestoreError != null) {
+            "$operation failed (${firestoreError.code}): ${firestoreError.message ?: fallback}"
+        } else {
+            "$operation failed: ${error.message ?: fallback}"
+        }
+    }
+
     fun observeStudentCycles() = observeCycles(isOwner = false)
     fun observeOwnerCycles() = observeCycles(isOwner = true)
 
@@ -56,9 +74,14 @@ class RentViewModel(
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = e.message ?: "Unable to load rent records."
+                    error = describeFirestoreFailure(
+                        if (isOwner) "Loading owner rent records" else "Loading student rent records",
+                        e,
+                        "Unable to load rent records."
+                    )
                 )
             }
         }
@@ -83,9 +106,14 @@ class RentViewModel(
                     }
                 )
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.value = _uiState.value.copy(
                     isGenerating = false,
-                    error = e.message ?: "Unable to generate rent records."
+                    error = describeFirestoreFailure(
+                        "Generating owner rent records",
+                        e,
+                        "Unable to generate rent records."
+                    )
                 )
             }
         }
