@@ -132,9 +132,22 @@ class RentRepository(
                         close(error)
                         return@addSnapshotListener
                     }
-                    val cycles = snapshot?.documents.orEmpty()
-                        .map(::mapCycle)
-                        .sortedByDescending { it.month }
+                    val unsortedCycles = snapshot?.documents.orEmpty().map(::mapCycle)
+                    // Keep every booking's complete ledger, but order booking
+                    // groups by when their rent ledger was first created. A
+                    // newly verified booking therefore appears before older
+                    // booking history, even when both bookings share a month.
+                    val bookingOrder = unsortedCycles
+                        .groupBy { it.bookingId }
+                        .mapValues { (_, bookingCycles) ->
+                            bookingCycles.maxOfOrNull {
+                                it.createdAt?.toDate()?.time ?: 0L
+                            } ?: 0L
+                        }
+                    val cycles = unsortedCycles.sortedWith(
+                        compareByDescending<RentCycle> { bookingOrder[it.bookingId] ?: 0L }
+                            .thenByDescending { it.month }
+                    )
                     trySend(cycles)
                 }
         } catch (e: Exception) {
