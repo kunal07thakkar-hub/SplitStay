@@ -50,9 +50,9 @@ data class BookingUiState(
 
 class BookingViewModel(
     private val repository: BookingRepository,
-    private val rentRepository: RentRepository? = null,
     private val studentInquiryRepository: StudentBedInquiryRepository =
-        StudentBedInquiryRepository()
+        StudentBedInquiryRepository(),
+    private val rentRepository: RentRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BookingUiState())
@@ -697,7 +697,7 @@ class BookingViewModelFactory(
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(BookingViewModel::class.java)) {
-            return BookingViewModel(repository, rentRepository) as T
+            return BookingViewModel(repository, rentRepository = rentRepository) as T
         }
 
         throw IllegalArgumentException("Unknown ViewModel class")
