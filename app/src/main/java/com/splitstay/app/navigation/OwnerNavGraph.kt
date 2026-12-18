@@ -112,7 +112,7 @@ fun NavGraphBuilder.ownerNavGraph(
 
             if (property == null) {
                 androidx.compose.material3.Surface(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
-                    androidx.compose.material3.Column(
+                    Column(
                         modifier = androidx.compose.ui.Modifier.fillMaxSize().padding(24.dp),
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                     ) {
