@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 
 data class RentUiState(
     val cycles: List<RentCycle> = emptyList(),
+    val latestBookingId: String? = null,
     val paymentAttempts: List<RentPaymentAttempt> = emptyList(),
     val ownerUpiProfile: OwnerUpiProfile? = null,
     val isLoading: Boolean = false,
@@ -69,6 +70,7 @@ class RentViewModel(
                 flow.collect { cycles ->
                     _uiState.value = _uiState.value.copy(
                         cycles = cycles,
+                        latestBookingId = cycles.firstOrNull()?.bookingId,
                         isLoading = false,
                         error = null
                     )
