@@ -305,11 +305,6 @@ fun BedInquiryChatScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
 
-                            Text(
-                                text = "Start the conversation about this bed inquiry.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     } else {
                         LazyColumn(
