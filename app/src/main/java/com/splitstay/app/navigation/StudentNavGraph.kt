@@ -38,14 +38,7 @@ fun NavGraphBuilder.studentNavGraph(
                 roleLabel = "Student",
                 fullName = profile?.fullName.orEmpty(),
                 email = authViewModel.currentUserEmail.orEmpty(),
-                onBack = { navController.popBackStack() },
-                onSignOut = {
-                    authViewModel.signOut()
-                    navController.navigate(RoleSelection) {
-                        popUpTo(navController.graph.id) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
+                onBack = { navController.popBackStack() }
             )
         }
         composable<StudentHome> {
