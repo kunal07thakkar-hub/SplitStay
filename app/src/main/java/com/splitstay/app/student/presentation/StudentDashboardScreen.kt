@@ -44,7 +44,8 @@ fun StudentDashboardScreen(
     onBookingsClick: () -> Unit = {},
     onInquiriesClick: () -> Unit = {},
     onRentClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val activeBookings = bookings.filter {
@@ -75,9 +76,16 @@ fun StudentDashboardScreen(
                         )
                         Text("Find a place that feels like home.", color = StudentSecondary, fontSize = 13.sp)
                     }
-                    Surface(shape = CircleShape, color = Color(0xFFE5E8F2), modifier = Modifier.size(46.dp)) {
-                        IconButton(onClick = onProfileClick) {
-                            Icon(Icons.Default.Person, contentDescription = "Profile", tint = StudentBlue)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = CircleShape, color = Color(0xFFE5E8F2), modifier = Modifier.size(46.dp)) {
+                            IconButton(onClick = onNotificationsClick) {
+                                Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = StudentBlue)
+                            }
+                        }
+                        Surface(shape = CircleShape, color = Color(0xFFE5E8F2), modifier = Modifier.size(46.dp)) {
+                            IconButton(onClick = onProfileClick) {
+                                Icon(Icons.Default.Person, contentDescription = "Profile", tint = StudentBlue)
+                            }
                         }
                     }
                 }
