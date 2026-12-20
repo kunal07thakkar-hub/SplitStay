@@ -284,9 +284,34 @@ fun AccountProfileScreen(
     }
     if (infoTitle != null) {
         val infoText = when (infoDialog) {
-            "about" -> "SplitStay helps students find PGs and hostels, request a bed, and manage bookings and rent. Owners can list properties, manage rooms and beds, review requests, and track resident payments."
-            "privacy" -> "SplitStay stores account details (name, email and phone), property and booking records, and payment references needed to run the service. Owners verify submitted payments against their bank or UPI records. Never share your password, UPI PIN or bank login. For data questions, contact the SplitStay administrator."
-            else -> "Provide accurate account and property details. Review property and payment information before confirming a booking. The ₹1,000 booking token is non-refundable once paid and is credited toward rent as shown in the app. Minimum stay is one month; move-out requires one month's notice. Owners must keep listings and resident records accurate and verify payments against their bank or UPI records. Do not share account credentials or use the app unlawfully."
+            "about" -> """
+                SplitStay helps students find PGs and hostels, request a bed, and keep track of bookings and rent.
+
+                Owners can publish properties, manage rooms and beds, review requests, and track residents.
+            """.trimIndent()
+            "privacy" -> """
+                Information collected
+                • Account details: name, email and phone.
+                • Property, booking, rent and payment-reference records.
+
+                How it is used
+                • To run accounts, property listings, bookings and payment verification.
+
+                Keep payment credentials private. Never share passwords, UPI PINs or bank logins. Contact the SplitStay administrator for data questions.
+            """.trimIndent()
+            else -> """
+                Bookings and payments
+                • Provide accurate account and property details.
+                • The ₹1,000 token is non-refundable once paid and is credited toward rent as shown in the app.
+
+                Stay
+                • Minimum stay: one month.
+                • Move-out notice: one month.
+
+                Owners
+                • Keep property listings and resident records accurate.
+                • Verify bank or UPI payments before marking them paid.
+            """.trimIndent()
         }
         AlertDialog(
             onDismissRequest = { infoDialog = null },
