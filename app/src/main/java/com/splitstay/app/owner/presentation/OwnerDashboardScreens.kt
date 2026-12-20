@@ -23,11 +23,11 @@ import androidx.compose.ui.unit.sp
 import com.splitstay.app.property.data.PropertyListing
 import com.splitstay.app.property.data.PropertyDraft
 
-private val OwnerBlue = Color(0xFF2878B8)
-private val OwnerBackground = Color(0xFFF8FAFC)
+private val OwnerBlue = Color(0xFF273469)
+private val OwnerBackground = Color(0xFFF7F6F2)
 private val OwnerText = Color(0xFF334155)
-private val OwnerGreen = Color(0xFF10B981)
-private val OwnerOrange = Color(0xFFF59E0B)
+private val OwnerGreen = Color(0xFF2F8F68)
+private val OwnerOrange = Color(0xFFE8A34A)
 
 // --------------------------------------------------
 // 1. OWNER DASHBOARD
@@ -60,7 +60,7 @@ fun OwnerDashboardScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(20.dp),
+                contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 if (isLoading) {
@@ -134,7 +134,7 @@ fun OwnerDashboardScreen(
                 item {
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFFEAF4FF)
+                            containerColor = Color(0xFFE5E8F2)
                         ),
                         shape = RoundedCornerShape(18.dp)
                     ) {
@@ -181,28 +181,32 @@ fun OwnerDashboardScreen(
                                 "Properties",
                                 propertyCount.toString(),
                                 Icons.Default.Apartment,
-                                Modifier.weight(1f)
+                                Modifier.weight(1f),
+                                onPropertiesClick
                             )
                             OwnerStatCard(
-                                "Total Beds",
-                                "0",
+                                "Room & beds",
+                                "Manage",
                                 Icons.Default.Bed,
-                                Modifier.weight(1f)
+                                Modifier.weight(1f),
+                                onBedsClick
                             )
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OwnerStatCard(
-                                "Occupied",
-                                "0",
-                                Icons.Default.People,
-                                Modifier.weight(1f)
+                                "Booking requests",
+                                "Review",
+                                Icons.Default.Bookmark,
+                                Modifier.weight(1f),
+                                onBookingsClick
                             )
                             OwnerStatCard(
-                                "Available",
-                                "0",
-                                Icons.Default.CheckCircle,
-                                Modifier.weight(1f)
+                                "Rent & earnings",
+                                "View",
+                                Icons.Default.AccountBalanceWallet,
+                                Modifier.weight(1f),
+                                onEarningsClick
                             )
                         }
                     }
@@ -298,7 +302,7 @@ fun OwnerMyPropertiesScreen(
                 FilledTonalButton(
                     onClick = onAddProperty,
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color(0xFFDCEBFA),
+                        containerColor = Color(0xFFE5E8F2),
                         contentColor = OwnerBlue
                     )
                 ) {
@@ -1001,10 +1005,11 @@ private fun OwnerStatCard(
     title: String,
     value: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
 ) {
     Card(
-        modifier = modifier,
+        modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
