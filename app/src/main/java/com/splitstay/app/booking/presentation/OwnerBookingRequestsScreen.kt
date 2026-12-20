@@ -19,7 +19,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,7 +63,7 @@ fun OwnerBookingRequestsScreen(
     onOpenChat: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
-    var selectedWorkspace by remember { mutableStateOf("New move-in") }
+    var selectedWorkspace by remember { mutableStateOf("Overview") }
     var selectedBookingFilter by remember { mutableStateOf("All") }
     val bookingFilters = listOf("All", "Pending", "Approved", "Rejected", "Cancelled", "Completed")
 
@@ -123,13 +129,23 @@ fun OwnerBookingRequestsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Booking Requests") },
+                title = { Text(if (selectedWorkspace == "Overview") "Booking Management" else selectedWorkspace) },
                 navigationIcon = {
-                    OutlinedButton(
-                        onClick = onBack,
-                        modifier = Modifier.padding(start = 8.dp)
+                    IconButton(
+                        onClick = {
+                            if (selectedWorkspace == "Overview") onBack()
+                            else selectedWorkspace = "Overview"
+                        }
                     ) {
-                        Text("Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        viewModel.observeOwnerBookings()
+                        viewModel.observeOwnerBedInquiries()
+                    }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
                 }
             )
@@ -153,12 +169,6 @@ fun OwnerBookingRequestsScreen(
             ) {
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = "Manage student bookings, token payments and requests from one place.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
 
                     state.message?.let {
                         Text(
@@ -185,17 +195,28 @@ fun OwnerBookingRequestsScreen(
                     }
                 }
 
-                                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(selected = selectedWorkspace == "New move-in", onClick = { selectedWorkspace = "New move-in" }, label = { Text("New move-in (${newBookingRequests.size})") })
-                        FilterChip(selected = selectedWorkspace == "Token verification", onClick = { selectedWorkspace = "Token verification" }, label = { Text("Token (${awaitingPaymentBookings.size})") })
-                        FilterChip(selected = selectedWorkspace == "Move-out", onClick = { selectedWorkspace = "Move-out" }, label = { Text("Move-out (${pendingMoveOutBookings.size})") })
-                        FilterChip(selected = selectedWorkspace == "Extensions", onClick = { selectedWorkspace = "Extensions" }, label = { Text("Extensions (${pendingExtensionBookings.size})") })
-                        FilterChip(selected = selectedWorkspace == "History", onClick = { selectedWorkspace = "History" }, label = { Text("History (${otherBookings.size})") })
-                        FilterChip(selected = selectedWorkspace == "Inquiries", onClick = { selectedWorkspace = "Inquiries" }, label = { Text("Inquiries (${state.ownerBedInquiries.size})") })
+                if (selectedWorkspace == "Overview") {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OwnerWorkspaceCard("New move-in requests", newBookingRequests.size, "Review and decide on student applications") {
+                                selectedWorkspace = "New move-in"
+                            }
+                            OwnerWorkspaceCard("Token payment verification", awaitingPaymentBookings.size, "Review UTRs and submitted payment proofs") {
+                                selectedWorkspace = "Token verification"
+                            }
+                            OwnerWorkspaceCard("Move-out requests", pendingMoveOutBookings.size, "Review students' move-out requests") {
+                                selectedWorkspace = "Move-out"
+                            }
+                            OwnerWorkspaceCard("Extension requests", pendingExtensionBookings.size, "Review requested stay extensions") {
+                                selectedWorkspace = "Extensions"
+                            }
+                            OwnerWorkspaceCard("Booking history", otherBookings.size, "View previous and completed booking records") {
+                                selectedWorkspace = "History"
+                            }
+                            OwnerWorkspaceCard("Student inquiries", state.ownerBedInquiries.size, "Respond to prospective students") {
+                                selectedWorkspace = "Inquiries"
+                            }
+                        }
                     }
                 }
 
@@ -203,7 +224,7 @@ fun OwnerBookingRequestsScreen(
                     item { CircularProgressIndicator(modifier = Modifier.padding(24.dp)) }
                 }
 
-                if (selectedWorkspace == "New move-in") {
+                else if (selectedWorkspace == "New move-in") {
                     item {
                                             SectionHeading(
                                                 title = "New Move-in Booking Requests",
@@ -473,128 +494,29 @@ fun OwnerBookingRequestsScreen(
 }
 
 @Composable
-private fun OwnerUpiProfileCard(
-    upiId: String,
-    payeeName: String,
-    qrImageUrl: String,
-    isLoading: Boolean,
-    isSubmitting: Boolean,
-    error: String?,
-    onSave: (String, String, String) -> Unit
+private fun OwnerWorkspaceCard(
+    title: String,
+    count: Int,
+    subtitle: String,
+    onClick: () -> Unit
 ) {
-    var editedUpiId by remember(upiId) { mutableStateOf(upiId) }
-    var editedPayeeName by remember(payeeName) { mutableStateOf(payeeName) }
-    var editedQrUrl by remember(qrImageUrl) { mutableStateOf(qrImageUrl) }
-
-    var expanded by remember { mutableStateOf(false) }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            Text(
-                text = "Your UPI Payment Details",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = "Students will use these details to pay the token amount. This profile is payment information, not independent verification of bank-account ownership.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            if (upiId.isNotBlank()) {
-                Text("Saved UPI ID: $upiId")
-                Text("Payee name: ${payeeName.ifBlank { "Not provided" }}")
-            } else {
-                Text(
-                    text = "No UPI payment details have been saved yet.",
-                    color = MaterialTheme.colorScheme.error
-                )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
-            if (qrImageUrl.isNotBlank()) {
-                Text(
-                    text = "QR image URL: $qrImageUrl",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            if (isLoading) {
-                CircularProgressIndicator()
-            }
-
-            error?.let {
-                Text(
-                    text = it,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            OutlinedButton(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    if (expanded) "Hide UPI Editor"
-                    else if (upiId.isBlank()) "Add UPI Details"
-                    else "Edit UPI Details"
-                )
-            }
-
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = editedUpiId,
-                        onValueChange = { editedUpiId = it },
-                        label = { Text("UPI ID") },
-                        placeholder = { Text("example@upi") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = editedPayeeName,
-                        onValueChange = { editedPayeeName = it },
-                        label = { Text("Payee name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = editedQrUrl,
-                        onValueChange = { editedQrUrl = it },
-                        label = { Text("QR image URL (optional)") },
-                        placeholder = { Text("https://...") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Button(
-                        onClick = {
-                            onSave(
-                                editedUpiId.trim(),
-                                editedPayeeName.trim(),
-                                editedQrUrl.trim()
-                            )
-                        },
-                        enabled = !isSubmitting &&
-                                editedUpiId.isNotBlank() &&
-                                editedPayeeName.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Save UPI Details")
-                    }
-                }
-            }
+            Text(count.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
