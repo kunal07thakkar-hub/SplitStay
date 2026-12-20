@@ -556,7 +556,7 @@ private fun OwnerRentCycleCard(
             }
             if (expanded) {
                 Text("Booking: ${cycle.bookingId}", style = MaterialTheme.typography.bodySmall)
-                Text("Occupied: ${cycle.periodStart} to ${cycle.periodEnd}")
+                Text("Occupied: ${displayDate(cycle.periodStart)} to ${displayDate(cycle.periodEnd)}")
                 Text("Rent due: ${rupees(cycle.amountDue)}")
                 if (cycle.tokenCreditApplied > 0.009) {
                     Text("Booking token adjusted: ${rupees(cycle.tokenCreditApplied)}", color = MaterialTheme.colorScheme.primary)
@@ -565,7 +565,7 @@ private fun OwnerRentCycleCard(
                 if (cycle.creditAmount > 0.009) {
                     Text("Credit / overpayment: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
                 }
-                Text("Due ${cycle.dueDate} • Grace through ${cycle.graceEndDate}")
+                Text("Due ${displayDate(cycle.dueDate)} • Grace through ${displayDate(cycle.graceEndDate)}")
                 if (attempts.isEmpty()) {
                     Text("No rent payment submissions for this cycle.")
                 }
