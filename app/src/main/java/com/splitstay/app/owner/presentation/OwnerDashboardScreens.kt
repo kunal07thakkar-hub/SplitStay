@@ -226,7 +226,8 @@ fun OwnerMyPropertiesScreen(
     errorMessage: String?,
     onRetry: () -> Unit,
     onAddProperty: () -> Unit,
-    onEditProperty: (PropertyListing) -> Unit
+    onEditProperty: (PropertyListing) -> Unit,
+    onBack: () -> Unit = {}
 ) {
     PullToRefreshBox(
         isRefreshing = isLoading,
@@ -241,34 +242,36 @@ fun OwnerMyPropertiesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
                     Text(
                         "My Properties",
-                        fontSize = 23.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = OwnerText
                     )
-                    Text(
-                        "Manage your PGs and hostels",
-                        fontSize = 13.sp,
-                        color = Color(0xFF64748B)
-                    )
                 }
-
-                FilledTonalButton(
-                    onClick = onAddProperty,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color(0xFFE5E8F2),
-                        contentColor = OwnerBlue
-                    )
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh properties")
+                    }
+                    FilledTonalButton(
+                        onClick = onAddProperty,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = ArcticBlue,
+                            contentColor = OwnerBlue
+                        )
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add")
+                    }
                 }
             }
 
