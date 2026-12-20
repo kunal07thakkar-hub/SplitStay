@@ -174,7 +174,7 @@ fun StudentPropertyDetailsScreen(
                         }
 
                         if (mapQuery.isNotBlank()) {
-                            DetailsSection(title = "Location") {
+                            DetailsSection(title = "Map and directions") {
                                 Text(
                                     "Open the property address in your maps app to check the route and nearby landmarks.",
                                     style = MaterialTheme.typography.bodyMedium,
