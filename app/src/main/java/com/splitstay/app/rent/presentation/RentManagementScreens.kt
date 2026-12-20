@@ -25,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -605,7 +606,7 @@ private fun OwnerRentCycleCard(
                 Text(if (expanded) "Hide details" else "View rent and payment details")
             }
             if (expanded) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Divider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text("RENT DETAILS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 RentDetailRow("Occupied period", "${displayDate(cycle.periodStart)} – ${displayDate(cycle.periodEnd)}")
                 RentDetailRow("Rent due", rupees(cycle.amountDue))
@@ -618,7 +619,7 @@ private fun OwnerRentCycleCard(
                 }
                 RentDetailRow("Due date", displayDate(cycle.dueDate))
                 RentDetailRow("Grace period ends", displayDate(cycle.graceEndDate))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Divider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text("PAYMENT SUBMISSIONS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 if (attempts.isEmpty()) {
                     Text("No rent payment submissions for this cycle.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
