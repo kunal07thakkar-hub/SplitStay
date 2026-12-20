@@ -306,32 +306,11 @@ fun StudentPropertyDetailsScreen(
                             }
                         }
 
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp)
+                        OutlinedButton(
+                            onClick = onViewRooms,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = "Room and bed availability",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = "Explore rooms and check live bed availability."
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                Button(
-                                    onClick = onViewRooms,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("View available rooms")
-                                }
-                            }
+                            Text("Browse rooms and available beds")
                         }
                     }
                 }
