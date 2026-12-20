@@ -309,10 +309,15 @@ fun OwnerRentManagementScreen(
     val state by viewModel.uiState.collectAsState()
     var expandedKey by remember { mutableStateOf("") }
     var selectedView by remember { mutableStateOf("Payments") }
-    val currentResidents = bookings.filter { it.status == "APPROVED" }
-        .sortedBy { it.studentName.lowercase() }
-    val formerResidents = bookings.filter { it.status == "COMPLETED" }
-        .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+    val currentResidents = bookings.filter { booking ->
+        booking.status == "APPROVED" &&
+                booking.actualVacatedDate.isBlank() &&
+                (runCatching { LocalDate.parse(booking.moveInDate) }.getOrNull()
+                    ?.let { !it.isAfter(LocalDate.now()) } ?: true)
+    }.sortedBy { it.studentName.lowercase() }
+    val formerResidents = bookings.filter {
+        it.status == "COMPLETED" || it.actualVacatedDate.isNotBlank()
+    }.sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
 
     LaunchedEffect(Unit) {
         viewModel.observeOwnerCycles()
