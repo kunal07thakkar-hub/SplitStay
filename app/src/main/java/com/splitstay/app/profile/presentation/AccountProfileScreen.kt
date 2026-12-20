@@ -17,6 +17,9 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Person
+import androidx.activity.compose.BackHandler
+import android.app.Activity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -67,6 +70,7 @@ fun AccountProfileScreen(
     var editing by rememberSaveable { mutableStateOf(false) }
     var showLogoutConfirmation by rememberSaveable { mutableStateOf(false) }
     var showPasswordConfirmation by rememberSaveable { mutableStateOf(false) }
+    var infoDialog by rememberSaveable { mutableStateOf<String?>(null) }
     var editedName by remember(fullName) { mutableStateOf(fullName) }
     var editedPhone by remember(phoneNumber) { mutableStateOf(phoneNumber) }
 
@@ -163,9 +167,9 @@ fun AccountProfileScreen(
                     ProfileAction("Reset password", "Receive a secure password-reset email", onClick = { showPasswordConfirmation = true })
                     ProfileAction("Contact admin", "Get help with your SplitStay account", onClick = onContactAdmin)
                     Divider()
-                    ProfileAction("About us", "Learn about SplitStay", onClick = onAboutUs)
-                    ProfileAction("Privacy policy", "How account information is handled", onClick = onPrivacyPolicy)
-                    ProfileAction("Terms and conditions", "Read the terms for using SplitStay", onClick = onTerms)
+                    ProfileAction("About us", "Learn about SplitStay", onClick = { infoDialog = "about" })
+                    ProfileAction("Privacy policy", "How account information is handled", onClick = { infoDialog = "privacy" })
+                    ProfileAction("Terms and conditions", "Read the terms for using SplitStay", onClick = { infoDialog = "terms" })
                 }
             }
 
@@ -253,6 +257,28 @@ fun AccountProfileScreen(
             }
         )
     }
+
+    val infoTitle = when (infoDialog) {
+        "about" -> "About SplitStay"
+        "privacy" -> "Privacy policy"
+        "terms" -> "Terms and conditions"
+        else -> null
+    }
+    if (infoTitle != null) {
+        val infoText = when (infoDialog) {
+            "about" -> "SplitStay helps students discover PG accommodation and manage their stay, bookings and rent. Property owners can manage listings, rooms, beds, booking requests and resident rent records."
+            "privacy" -> "SplitStay uses account details such as your name, email address and phone number to operate your account. Booking, property and payment-submission information is used to provide the accommodation workflow. Your account information is stored in Firebase services used by this application. Do not submit passwords, UPI PINs or bank credentials in chat or payment references. For questions about your data, contact the SplitStay administrator. This in-app summary is informational and does not replace a formal jurisdiction-specific privacy notice."
+            else -> "Use SplitStay only with accurate account and property information. Students are responsible for reviewing property details and confirming payment information before making a payment. Token and rent payments are handled according to the booking and rent terms shown in the app. Owners are responsible for accurate listings, resident records and manual payment verification. Do not use the app for unlawful activity or share account credentials. Continued use is subject to applicable law and the final policies published by the SplitStay administrator. This summary is informational and does not replace a legally reviewed agreement."
+        }
+        AlertDialog(
+            onDismissRequest = { infoDialog = null },
+            title = { Text(infoTitle) },
+            text = { Text(infoText, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = { infoDialog = null }) { Text("Close") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -274,5 +300,37 @@ private fun ProfileValue(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+
+/**
+ * The dashboard is the root of each signed-in role's working session.
+ * Hardware/gesture Back must exit the activity instead of revealing role selection.
+ */
+@Composable
+fun DashboardExitHandler() {
+    var showExitDialog by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    BackHandler(enabled = true) {
+        showExitDialog = true
+    }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text("Want to close SplitStay?") },
+            text = { Text("Are you sure you want to quit the app?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitDialog = false
+                    (context as? Activity)?.finishAffinity()
+                }) { Text("Quit") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitDialog = false }) { Text("No") }
+            }
+        )
     }
 }
