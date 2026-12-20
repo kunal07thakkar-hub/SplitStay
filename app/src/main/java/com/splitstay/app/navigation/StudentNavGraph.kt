@@ -10,6 +10,7 @@ import androidx.navigation.navigation
 import androidx.navigation.toRoute
 import com.splitstay.app.auth.presentation.AuthViewModel
 import com.splitstay.app.profile.presentation.AccountProfileScreen
+import com.splitstay.app.profile.presentation.DashboardExitHandler
 import com.splitstay.app.booking.presentation.BookingViewModel
 import com.splitstay.app.booking.presentation.StudentBedInquiriesScreen
 import com.splitstay.app.booking.presentation.StudentBookingsScreen
@@ -29,15 +30,32 @@ fun NavGraphBuilder.studentNavGraph(
     propertyViewModel: PropertyViewModel,
     roomBedViewModel: RoomBedViewModel,
     bookingViewModel: BookingViewModel,
-    rentViewModel: RentViewModel
+    rentViewModel: RentViewModel,
+    onLogout: () -> Unit,
+    onContactAdmin: () -> Unit
 ) {
     navigation<StudentGraph>(startDestination = StudentHome) {
         composable<StudentProfile> {
             val profile by authViewModel.studentProfile.collectAsState()
+            val isSaving by authViewModel.isProfileUpdating.collectAsState()
+            val updateMessage by authViewModel.profileUpdateMessage.collectAsState()
+            val updateError by authViewModel.profileUpdateError.collectAsState()
             AccountProfileScreen(
                 roleLabel = "Student",
                 fullName = profile?.fullName.orEmpty(),
                 email = authViewModel.currentUserEmail.orEmpty(),
+                phoneNumber = profile?.phoneNumber.orEmpty(),
+                accountStatus = profile?.accountStatus.orEmpty(),
+                isSaving = isSaving,
+                message = updateMessage,
+                errorMessage = updateError,
+                onSaveProfile = authViewModel::updatePersonalDetails,
+                onResetPassword = authViewModel::sendPasswordResetEmail,
+                onContactAdmin = onContactAdmin,
+                onAboutUs = {},
+                onPrivacyPolicy = {},
+                onTerms = {},
+                onLogout = onLogout,
                 onBack = { navController.popBackStack() }
             )
         }
