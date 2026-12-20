@@ -770,7 +770,7 @@ private fun OwnerBedInquiryCard(
             Text("Preferred move-in: ${displayDate(inquiry.requestedMoveInDate)}")
             Text(
                 "Expected bed availability: " +
-                        inquiry.expectedAvailableDate.ifBlank { "Not yet confirmed" }
+                        inquiry.expectedAvailableDate.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Not yet confirmed"
             )
             Text("Phone: ${inquiry.studentPhone.ifBlank { "Not provided" }}")
             Text("Email: ${inquiry.studentEmail.ifBlank { "Not provided" }}")
@@ -993,13 +993,13 @@ private fun OwnerBookingCard(
 
                     Text(
                         "Bed expected to be available from: " +
-                                booking.bedAvailableFrom.ifBlank {
+                                displayDate(booking.bedAvailableFrom.ifBlank {
                                     runCatching {
                                         LocalDate.parse(booking.approvedMoveOutDate)
                                             .plusDays(1)
                                             .toString()
                                     }.getOrDefault("Not set")
-                                }
+                                })
                     )
                 }
 
