@@ -134,9 +134,8 @@ class AuthViewModel(
 
     private fun restoreRegistrationDraft(): RegistrationDraft? {
         val preferences = registrationPreferences
-        val role = runCatching {
-            AccountRole.valueOf(preferences.getString("role", null) ?: return null)
-        }.getOrNull() ?: return null
+        val roleValue = preferences.getString("role", null) ?: return null
+        val role = runCatching { AccountRole.valueOf(roleValue) }.getOrNull() ?: return null
         val fullName = preferences.getString("fullName", null) ?: return null
         val email = preferences.getString("email", null) ?: return null
         val mobile = preferences.getString("mobileNumber", null) ?: return null
@@ -499,7 +498,7 @@ class AuthViewModel(
      * Firebase Auth keeps the credential session; this resolves the account's
      * current role and authorization status from Firestore before navigation.
      */
-    fun restoreExistingSession(onFailure: () -> Unit = {}) {
+    fun restoreExistingSession() {
         if (_uiState.value == AuthUiState.Loading) return
         viewModelScope.launch {
             _uiState.value = AuthUiState.Loading
@@ -545,7 +544,6 @@ class AuthViewModel(
                 _uiState.value = AuthUiState.Error(
                     exception.localizedMessage ?: "Could not restore your session. Please try again."
                 )
-                onFailure()
             }
         }
     }
