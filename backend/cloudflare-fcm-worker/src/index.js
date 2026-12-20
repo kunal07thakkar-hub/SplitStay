@@ -151,6 +151,11 @@ async function pollBookingChanges(env) {
   const token = await accessToken(serviceAccount);
   const base = "https://firestore.googleapis.com/v1/projects/" + projectId +
     "/databases/(default)/documents";
+  let deploymentStartedAt = await env.BOOKING_STATE.get("deployment-started-at");
+  if (!deploymentStartedAt) {
+    deploymentStartedAt = new Date().toISOString();
+    await env.BOOKING_STATE.put("deployment-started-at", deploymentStartedAt);
+  }
   let pageToken = "";
   let scanned = 0;
 
@@ -177,6 +182,25 @@ async function pollBookingChanges(env) {
       const stateKey = "booking:" + bookingId;
       const previousJson = await env.BOOKING_STATE.get(stateKey);
       if (!previousJson) {
+        const createdAt = fields.createdAt?.timestampValue || "";
+        if (createdAt && createdAt >= deploymentStartedAt &&
+            state.status === "PENDING" && state.ownerDecisionStatus === "PENDING") {
+          const result = await sendNotification(
+            new Request("https://internal/send", {
+              method: "POST",
+              headers: { authorization: "Bearer " + env.SPLITSTAY_WEBHOOK_SECRET, "content-type": "application/json" },
+              body: JSON.stringify({
+                recipientUid: ownerId,
+                title: "New booking request",
+                body: "A student submitted a booking request. Review it in Booking Requests.",
+                type: "BOOKING_UPDATE",
+                route: "OWNER_BOOKINGS"
+              })
+            }),
+            env
+          );
+          if (!result.ok) throw new Error("Could not deliver new booking notification for " + bookingId);
+        }
         await env.BOOKING_STATE.put(stateKey, JSON.stringify(state));
         scanned++;
         continue;
