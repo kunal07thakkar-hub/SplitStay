@@ -301,6 +301,76 @@ async function pollBookingChanges(env) {
     pageToken = page.nextPageToken || "";
   } while (pageToken);
 
+  const rentQuery = await fetch(base + ":runQuery", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer " + token,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "rentCycles", allDescendants: true }],
+        limit: 500
+      }
+    })
+  });
+  if (!rentQuery.ok) throw new Error("Could not poll rent cycles: " + rentQuery.status);
+  const rentRows = await rentQuery.json();
+  for (const row of rentRows) {
+    const document = row.document;
+    if (!document) continue;
+    const fields = document.fields || {};
+    const read = name => fields[name]?.stringValue || "";
+    const amount = name => Number(
+      fields[name]?.doubleValue ?? fields[name]?.integerValue ?? 0
+    );
+    const studentId = read("studentId");
+    const ownerId = read("ownerId");
+    if (!studentId || !ownerId) continue;
+    const state = {
+      status: read("status"),
+      amountPaid: amount("amountPaid"),
+      balance: amount("balance")
+    };
+    const stateKey = "rentcycle:" + document.name;
+    const previousJson = await env.BOOKING_STATE.get(stateKey);
+    if (!previousJson) {
+      await env.BOOKING_STATE.put(stateKey, JSON.stringify(state));
+      continue;
+    }
+    const previous = JSON.parse(previousJson);
+    const paymentIncreased = state.amountPaid > previous.amountPaid;
+    const statusChanged = state.status !== previous.status;
+    if (paymentIncreased || statusChanged) {
+      const body = state.status === "PAID"
+        ? "A rent cycle has been marked paid. Open SplitStay to review the payment record."
+        : paymentIncreased
+          ? "A rent payment record was updated. Open SplitStay to review the latest balance."
+          : "Your rent status has changed. Open SplitStay to review the latest balance.";
+      const recipients = [
+        { recipientUid: studentId, route: "STUDENT_RENT" },
+        { recipientUid: ownerId, route: "OWNER_RENT" }
+      ];
+      for (const recipient of recipients) {
+        const result = await sendNotification(
+          new Request("https://internal/send", {
+            method: "POST",
+            headers: { authorization: "Bearer " + env.SPLITSTAY_WEBHOOK_SECRET, "content-type": "application/json" },
+            body: JSON.stringify({
+              ...recipient,
+              title: "Rent payment update",
+              body,
+              type: "RENT_UPDATE"
+            })
+          }),
+          env
+        );
+        if (!result.ok) throw new Error("Could not deliver rent notification for " + document.name);
+      }
+    }
+    await env.BOOKING_STATE.put(stateKey, JSON.stringify(state));
+  }
+
   return scanned;
 }
 
