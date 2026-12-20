@@ -1258,6 +1258,33 @@ function validBedRelease(propertyId, roomId, bedId) {
       );
 
       allow delete: if false;
+
+      // A user may register only their own FCM installation. Trusted
+      // senders use the Admin SDK to read these tokens and deliver pushes.
+      match /devices/{deviceId} {
+        allow read: if verifiedUser() && request.auth.uid == userId;
+        allow create, update: if verifiedUser()
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(["token", "platform", "updatedAt"])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 20
+          && request.resource.data.platform == "ANDROID"
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if verifiedUser() && request.auth.uid == userId;
+      }
+
+      // Notification documents are written by a trusted sender (Admin SDK).
+      // Clients may read their own inbox and change only its read marker.
+      match /notifications/{notificationId} {
+        allow read: if verifiedUser() && request.auth.uid == userId;
+        allow update: if verifiedUser()
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["read", "readAt"])
+          && request.resource.data.read == true
+          && request.resource.data.readAt == request.time;
+        allow create, delete: if false;
+      }
     }
 
     // ---------------------------------------------------------
