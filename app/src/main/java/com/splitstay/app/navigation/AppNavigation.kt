@@ -226,27 +226,27 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             },
             onStudentReady = {
                 navController.navigate(StudentHome) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerKycRequired = {
                 navController.navigate(OwnerKycRequired) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerPendingApproval = {
                 navController.navigate(OwnerPendingApproval) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerReady = {
                 navController.navigate(OwnerHome) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onAdminReady = {
                 navController.navigate(AdminDashboard) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             }
         )
@@ -256,13 +256,13 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             LaunchedEffect(uiState) {
                 when (uiState) {
                     AuthUiState.StudentProfileReady -> navController.navigate(StudentHome) {
-                        popUpTo<AuthGraph> { inclusive = true }
+                        popUpTo<RoleSelection> { inclusive = true }
                     }
                     AuthUiState.OwnerKycRequired -> navController.navigate(OwnerKycRequired) {
-                        popUpTo<AuthGraph> { inclusive = true }
+                        popUpTo<RoleSelection> { inclusive = true }
                     }
                     AuthUiState.AdminReady -> navController.navigate(AdminDashboard) {
-                        popUpTo<AuthGraph> { inclusive = true }
+                        popUpTo<RoleSelection> { inclusive = true }
                     }
                     else -> Unit
                 }
