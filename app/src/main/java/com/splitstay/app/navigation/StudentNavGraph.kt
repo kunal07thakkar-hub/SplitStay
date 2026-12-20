@@ -90,7 +90,11 @@ fun NavGraphBuilder.studentNavGraph(
                 properties = properties,
                 bookings = bookingState.bookings,
                 errorMessage = errorMessage ?: propertyError,
-                onRetry = { authViewModel.loadStudentProfile(); propertyViewModel.retryStudentLoading() },
+                onRetry = {
+                    authViewModel.loadStudentProfile()
+                    propertyViewModel.retryStudentLoading()
+                    bookingViewModel.observeStudentBookings()
+                },
                 onSearchClick = { navController.navigate(StudentExplore) },
                 onBookingsClick = { navController.navigate(StudentBookings) },
                 onPropertyClick = { propertyId -> navController.navigate(StudentPropertyDetails(propertyId)) },
