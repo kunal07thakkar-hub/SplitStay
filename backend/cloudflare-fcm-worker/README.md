@@ -9,7 +9,7 @@ This Worker is an optional, Firebase-Spark-compatible external sender. It uses F
 - Reads that user's registered Android device tokens from users/{recipientUid}/devices.
 - Sends data-only FCM messages so SplitStayFirebaseMessagingService can display the push.
 - Removes device-token documents when FCM reports an unregistered token.
-- A one-minute Cloudflare Cron Trigger checks booking state changes and sends notifications for owner decisions, token-payment updates, move-out requests, extension requests, cancellations and completions. The first poll records a baseline; later changes generate notifications.
+- A one-minute Cloudflare Cron Trigger checks booking state changes and sends notifications for owner decisions, token-payment updates, move-out requests, extension requests, cancellations, completions and rent-cycle payment/status changes. The first poll records a baseline; later changes generate notifications.
 
 ## Deploy
 
@@ -48,4 +48,4 @@ Allowed routes: STUDENT_BOOKINGS, OWNER_BOOKINGS, STUDENT_RENT, OWNER_RENT, STUD
 
 ## Important integration boundary
 
-The scheduled booking poller uses the dedicated KV namespace to remember each booking's last notification-relevant state. It does not require Firebase Cloud Functions and is compatible with Firebase Spark. It currently monitors booking and token-payment state fields; rent-cycle event notifications are not included yet. The manual `/send` endpoint remains restricted to trusted server-side callers. Do not embed the webhook secret in the Android app.
+The scheduled booking poller uses the dedicated KV namespace to remember each booking's last notification-relevant state. It does not require Firebase Cloud Functions and is compatible with Firebase Spark. It monitors booking/token-payment state fields and rent-cycle payment/status changes. The manual `/send` endpoint remains restricted to trusted server-side callers. Do not embed the webhook secret in the Android app.
