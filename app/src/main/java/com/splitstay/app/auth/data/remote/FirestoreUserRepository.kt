@@ -171,10 +171,13 @@ class FirestoreUserRepository(
         require(user.isEmailVerified) { "Please verify your email first." }
 
         val cleanName = fullName.trim()
-        val cleanPhone = phoneNumber.trim()
+        val enteredPhone = phoneNumber.trim().replace(Regex("[\\s()-]"), "")
+        val cleanPhone = if (
+            enteredPhone.length == 10 && enteredPhone.all(Char::isDigit)
+        ) "+91$enteredPhone" else enteredPhone
         require(cleanName.length in 2..100) { "Enter a valid full name." }
         require(cleanPhone.matches(Regex("^\\+[1-9][0-9]{7,14}$"))) {
-            "Enter a valid phone number with country code, such as +91XXXXXXXXXX."
+            "Enter a valid mobile number."
         }
 
         val privateRef = userDocument(user.uid)
