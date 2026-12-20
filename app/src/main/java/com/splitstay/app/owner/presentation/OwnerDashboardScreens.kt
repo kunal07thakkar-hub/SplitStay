@@ -80,7 +80,6 @@ fun OwnerDashboardScreen(
     onBookingsClick: () -> Unit = {},
     onBedsClick: () -> Unit = {},
     onEarningsClick: () -> Unit = {},
-    onStudentsClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onBackClick: () -> Unit = {}
 ) {
@@ -183,106 +182,41 @@ fun OwnerDashboardScreen(
 
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            "Overview",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OwnerText
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OwnerStatCard(
-                                "Total occupied beds",
-                                occupiedBedCount.toString(),
-                                Icons.Default.Bed,
-                                Modifier.weight(1f),
-                                onBedsClick
-                            )
-                            OwnerStatCard(
-                                "Available beds",
-                                availableBedCount.toString(),
-                                Icons.Default.BedroomParent,
-                                Modifier.weight(1f),
-                                onBedsClick
-                            )
+                        Text("Overview", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = OwnerText)
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val compact = maxWidth < 340.dp
+                            if (compact) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OwnerStatCard("Total occupied beds", occupiedBedCount.toString(), Icons.Default.Bed, Modifier.fillMaxWidth(), onBedsClick)
+                                    OwnerStatCard("Available beds", availableBedCount.toString(), Icons.Default.BedroomParent, Modifier.fillMaxWidth(), onBedsClick)
+                                    OwnerStatCard("Total properties", propertyCount.toString(), Icons.Default.Apartment, Modifier.fillMaxWidth(), onPropertiesClick)
+                                    OwnerStatCard("Total new requests", newRequestCount.toString(), Icons.Default.Bookmark, Modifier.fillMaxWidth(), onBookingsClick)
+                                    OwnerStatCard("Total earnings", "₹" + String.format(Locale("en", "IN"), "%,.0f", totalEarnings), Icons.Default.AccountBalanceWallet, Modifier.fillMaxWidth(), onEarningsClick)
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        OwnerStatCard("Total occupied beds", occupiedBedCount.toString(), Icons.Default.Bed, Modifier.weight(1f), onBedsClick)
+                                        OwnerStatCard("Available beds", availableBedCount.toString(), Icons.Default.BedroomParent, Modifier.weight(1f), onBedsClick)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        OwnerStatCard("Total properties", propertyCount.toString(), Icons.Default.Apartment, Modifier.weight(1f), onPropertiesClick)
+                                        OwnerStatCard("Total new requests", newRequestCount.toString(), Icons.Default.Bookmark, Modifier.weight(1f), onBookingsClick)
+                                    }
+                                    OwnerStatCard("Total earnings", "₹" + String.format(Locale("en", "IN"), "%,.0f", totalEarnings), Icons.Default.AccountBalanceWallet, Modifier.fillMaxWidth(), onEarningsClick)
+                                }
+                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OwnerStatCard(
-                                "Total properties",
-                                propertyCount.toString(),
-                                Icons.Default.Apartment,
-                                Modifier.weight(1f),
-                                onPropertiesClick
-                            )
-                            OwnerStatCard(
-                                "Total new requests",
-                                newRequestCount.toString(),
-                                Icons.Default.Bookmark,
-                                Modifier.weight(1f),
-                                onBookingsClick
-                            )
-                        }
-                        OwnerStatCard(
-                            "Total earnings",
-                            "₹" + String.format(Locale("en", "IN"), "%,.0f", totalEarnings),
-                            Icons.Default.AccountBalanceWallet,
-                            Modifier.fillMaxWidth(),
-                            onEarningsClick
-                        )
                     }
                 }
 
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            "Quick Management",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OwnerText
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OwnerStatCard(
-                                "Properties",
-                                propertyCount.toString(),
-                                Icons.Default.Apartment,
-                                Modifier.weight(1f),
-                                onPropertiesClick
-                            )
-                            OwnerStatCard(
-                                "Room & beds",
-                                "Manage",
-                                Icons.Default.Bed,
-                                Modifier.weight(1f),
-                                onBedsClick
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OwnerStatCard(
-                                "Booking requests",
-                                "Review",
-                                Icons.Default.Bookmark,
-                                Modifier.weight(1f),
-                                onBookingsClick
-                            )
-                            OwnerStatCard(
-                                "Rent & earnings",
-                                "View",
-                                Icons.Default.AccountBalanceWallet,
-                                Modifier.weight(1f),
-                                onEarningsClick
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OwnerStatCard(
-                                "Active students",
-                                "Manage",
-                                Icons.Default.Groups,
-                                Modifier.weight(1f),
-                                onStudentsClick
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Quick Management", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = OwnerText)
+                        OwnerActionItem(Icons.Default.Apartment, "Properties", "View and edit your properties", onPropertiesClick)
+                        OwnerActionItem(Icons.Default.Bed, "Room & beds", "Manage rooms and bed availability", onBedsClick)
+                        OwnerActionItem(Icons.Default.Bookmark, "Booking requests", "Review student booking requests", onBookingsClick)
+                        OwnerActionItem(Icons.Default.AccountBalanceWallet, "Rent & earnings", "Review rent and payment records", onEarningsClick)
                     }
                 }
 
@@ -1205,24 +1139,25 @@ private fun OwnerStatCard(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = OwnerBlue,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                value,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = OwnerText
-            )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = OwnerBlue, modifier = Modifier.size(22.dp))
             Text(
                 title,
                 fontSize = 12.sp,
+                lineHeight = 15.sp,
+                maxLines = 2,
                 color = SecondaryText
+            )
+            Text(
+                value,
+                fontSize = 21.sp,
+                lineHeight = 25.sp,
+                maxLines = 1,
+                fontWeight = FontWeight.Bold,
+                color = OwnerText
             )
         }
     }
