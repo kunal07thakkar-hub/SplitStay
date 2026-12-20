@@ -87,8 +87,11 @@ fun NavGraphBuilder.studentNavGraph(
         }
 
         composable<StudentRentManagement> {
+            val bookingState by bookingViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { bookingViewModel.observeStudentBookings() }
             StudentRentManagementScreen(
                 viewModel = rentViewModel,
+                bookings = bookingState.bookings,
                 onBack = { navController.popBackStack() }
             )
         }
