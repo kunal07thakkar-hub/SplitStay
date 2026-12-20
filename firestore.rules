@@ -1363,12 +1363,14 @@ function validBedRelease(propertyId, roomId, bedId) {
         && (!request.resource.data.keys().hasAny(["amenities"])
           || (request.resource.data.amenities is list
             && request.resource.data.amenities.size() <= 12))
-        && request.resource.data.latitude is number
-        && request.resource.data.latitude >= -90
-        && request.resource.data.latitude <= 90
-        && request.resource.data.longitude is number
-        && request.resource.data.longitude >= -180
-        && request.resource.data.longitude <= 180
+        && (!request.resource.data.keys().hasAny(["latitude"])
+          || (request.resource.data.latitude is number
+            && request.resource.data.latitude >= -90
+            && request.resource.data.latitude <= 90))
+        && (!request.resource.data.keys().hasAny(["longitude"])
+          || (request.resource.data.longitude is number
+            && request.resource.data.longitude >= -180
+            && request.resource.data.longitude <= 180))
         && request.resource.data.propertyName is string
         && request.resource.data.propertyName.size() > 0
         && request.resource.data.propertyType is string
