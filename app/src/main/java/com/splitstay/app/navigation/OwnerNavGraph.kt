@@ -97,7 +97,6 @@ fun NavGraphBuilder.ownerNavGraph(
                 onBedsClick = { navController.navigate(OwnerRoomBedManagement) },
                 onEarningsClick = { navController.navigate(OwnerRentManagement) },
                 onProfileClick = { navController.navigate(OwnerProfile) },
-                onNotificationsClick = { navController.navigate(NotificationCenter) }
             )
         }
 
