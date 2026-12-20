@@ -121,18 +121,29 @@ fun StudentDashboardScreen(
                 }
                 Text("Where do you want to stay?", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = StudentText)
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = "", onValueChange = {}, readOnly = true,
-                    placeholder = { Text("Search city, area or college") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        IconButton(onClick = onSearchClick) {
-                            Icon(Icons.Default.Tune, contentDescription = "Filters")
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().clickable { onSearchClick() },
-                    shape = RoundedCornerShape(16.dp), singleLine = true
-                )
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onSearchClick),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 17.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = StudentSecondary)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "Search city, area or college",
+                            modifier = Modifier.weight(1f),
+                            color = StudentSecondary,
+                            fontSize = 14.sp
+                        )
+                        Icon(Icons.Default.Tune, contentDescription = "Open filters", tint = StudentBlue)
+                    }
+                }
                 Spacer(modifier = Modifier.height(24.dp))
                 Text("Explore by category", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = StudentText)
                 Spacer(modifier = Modifier.height(14.dp))
