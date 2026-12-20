@@ -1,6 +1,9 @@
 
 package com.splitstay.app.auth.presentation
 
+import android.content.Context
+import com.google.firebase.FirebaseApp
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.splitstay.app.auth.data.FirebaseAuthRepository
@@ -109,6 +112,47 @@ class AuthViewModel(
 
     private var studentProfileJob: Job? = null
     private var ownerProfileJob: Job? = null
+
+    // Registration metadata is persisted so an interrupted email-verification
+    // step can resume after the app is closed. Passwords are never stored.
+    private val registrationPreferences by lazy {
+        FirebaseApp.getInstance().applicationContext.getSharedPreferences(
+            "splitstay_registration",
+            Context.MODE_PRIVATE
+        )
+    }
+
+    private fun persistRegistrationDraft(draft: RegistrationDraft) {
+        registrationPreferences.edit()
+            .putString("role", draft.role.name)
+            .putString("fullName", draft.fullName)
+            .putString("email", draft.email)
+            .putString("mobileNumber", draft.mobileNumber)
+            .putString("propertyName", draft.propertyName)
+            .apply()
+    }
+
+    private fun restoreRegistrationDraft(): RegistrationDraft? {
+        val preferences = registrationPreferences
+        val role = runCatching {
+            AccountRole.valueOf(preferences.getString("role", null) ?: return null)
+        }.getOrNull() ?: return null
+        val fullName = preferences.getString("fullName", null) ?: return null
+        val email = preferences.getString("email", null) ?: return null
+        val mobile = preferences.getString("mobileNumber", null) ?: return null
+        return RegistrationDraft(
+            role = role,
+            fullName = fullName,
+            email = email,
+            mobileNumber = mobile,
+            propertyName = preferences.getString("propertyName", null)
+        )
+    }
+
+    private fun clearRegistrationDraft() {
+        registrationPreferences.edit().clear().apply()
+        _registrationDraft.value = null
+    }
 
     /**
      * Starts a continuous listener for the signed-in student's profile.
@@ -340,7 +384,7 @@ class AuthViewModel(
         stopProfileObservers()
         repository.signOut()
         _uiState.value = AuthUiState.Idle
-        _registrationDraft.value = null
+        clearRegistrationDraft()
         _profileUpdateMessage.value = null
         _profileUpdateError.value = null
     }
@@ -438,6 +482,7 @@ class AuthViewModel(
                 )
 
                 _registrationDraft.value = draft
+                persistRegistrationDraft(draft)
                 _uiState.value = AuthUiState.VerificationEmailSent
 
             } catch (exception: Exception) {
@@ -465,14 +510,24 @@ class AuthViewModel(
                     return@launch
                 }
                 if (!user.isEmailVerified) {
+                    _registrationDraft.value = restoreRegistrationDraft()
                     _uiState.value = AuthUiState.EmailVerificationRequired
                     return@launch
                 }
                 user.getIdToken(true).await()
                 val profile = userRepository.getUserProfile(user.uid)
-                    ?: throw IllegalStateException(
+                if (profile == null) {
+                    val pendingDraft = restoreRegistrationDraft()
+                    if (pendingDraft != null) {
+                        _registrationDraft.value = pendingDraft
+                        _uiState.value = AuthUiState.EmailVerified
+                        return@launch
+                    }
+                    throw IllegalStateException(
                         "Your account profile is not complete. Please contact support."
                     )
+                }
+                clearRegistrationDraft()
                 _uiState.value = when {
                     profile.role == "STUDENT" && profile.accountStatus == "ACTIVE" ->
                         AuthUiState.StudentProfileReady
@@ -677,7 +732,7 @@ class AuthViewModel(
                         AuthUiState.OwnerKycRequired
                 }
 
-                _registrationDraft.value = null
+                clearRegistrationDraft()
 
             } catch (exception: Exception) {
                 _uiState.value = AuthUiState.Error(
