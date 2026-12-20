@@ -20,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.rent.data.RentCycle
 import com.splitstay.app.rent.data.RentPaymentAttempt
 import com.splitstay.app.rent.data.RentPaymentStatus
@@ -276,10 +278,16 @@ private fun StudentRentCycleCard(
 @Composable
 fun OwnerRentManagementScreen(
     viewModel: RentViewModel,
+    bookings: List<Booking> = emptyList(),
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     var expandedKey by remember { mutableStateOf("") }
+    var selectedView by remember { mutableStateOf("Payments") }
+    val currentResidents = bookings.filter { it.status == "APPROVED" }
+        .sortedBy { it.studentName.lowercase() }
+    val formerResidents = bookings.filter { it.status == "COMPLETED" }
+        .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
 
     LaunchedEffect(Unit) {
         viewModel.observeOwnerCycles()
@@ -319,6 +327,47 @@ fun OwnerRentManagementScreen(
                 primary = rupees(overdue),
                 secondary = "Grace period ends after the 5th (first partial month: 5 days after move-in)."
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = selectedView == "Payments",
+                    onClick = { selectedView = "Payments" },
+                    label = { Text("Payments") }
+                )
+                FilterChip(
+                    selected = selectedView == "Residents",
+                    onClick = { selectedView = "Residents" },
+                    label = { Text("Residents") }
+                )
+            }
+            if (selectedView == "Residents") {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        Text("Current residents", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    if (currentResidents.isEmpty()) {
+                        item { Text("No active residents found.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else {
+                        items(currentResidents, key = { "current-${it.id}" }) { booking ->
+                            OwnerResidentSummaryCard(booking = booking, isFormerResident = false)
+                        }
+                    }
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Resident history", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    if (formerResidents.isEmpty()) {
+                        item { Text("No former residents recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else {
+                        items(formerResidents, key = { "former-${it.id}" }) { booking ->
+                            OwnerResidentSummaryCard(booking = booking, isFormerResident = true)
+                        }
+                    }
+                }
+            } else {
             Button(
                 onClick = { viewModel.generateMissingCycles() },
                 enabled = !state.isGenerating,
@@ -367,6 +416,44 @@ fun OwnerRentManagementScreen(
                     }
                 }
             }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OwnerResidentSummaryCard(
+    booking: Booking,
+    isFormerResident: Boolean
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(booking.studentName.ifBlank { "Student" }, fontWeight = FontWeight.Bold)
+                Text(
+                    if (isFormerResident) "Former" else "Active",
+                    color = if (isFormerResident) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(booking.propertyName, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Room ${booking.roomNumber.ifBlank { "—" }} • Bed ${booking.bedNumber.ifBlank { "—" }}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text("Monthly rent: ${rupees(booking.monthlyRent)}", fontWeight = FontWeight.Medium)
         }
     }
 }
