@@ -221,6 +221,7 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
 
         authNavGraph(
             authViewModel = authViewModel,
+            onBackToRoleSelection = { navController.popBackStack() },
             onRegistrationNeedsVerification = {
                 navController.navigate(EmailVerification) { launchSingleTop = true }
             },
