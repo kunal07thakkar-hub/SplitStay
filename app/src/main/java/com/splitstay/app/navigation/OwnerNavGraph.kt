@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.navigation.navigation
 import com.splitstay.app.auth.presentation.AuthViewModel
 import com.splitstay.app.profile.presentation.AccountProfileScreen
+import com.splitstay.app.profile.presentation.DashboardExitHandler
 import com.splitstay.app.booking.presentation.BookingViewModel
 import com.splitstay.app.booking.presentation.OwnerBookingRequestsScreen
 import com.splitstay.app.owner.presentation.OwnerAddPropertyScreen
@@ -31,16 +32,33 @@ fun NavGraphBuilder.ownerNavGraph(
     propertyViewModel: PropertyViewModel,
     roomBedViewModel: RoomBedViewModel,
     bookingViewModel: BookingViewModel,
-    rentViewModel: RentViewModel
+    rentViewModel: RentViewModel,
+    onLogout: () -> Unit,
+    onContactAdmin: () -> Unit
 ) {
     navigation<OwnerGraph>(startDestination = OwnerHome) {
         composable<OwnerProfile> {
             val profile by authViewModel.ownerProfile.collectAsState()
+            val isSaving by authViewModel.isProfileUpdating.collectAsState()
+            val updateMessage by authViewModel.profileUpdateMessage.collectAsState()
+            val updateError by authViewModel.profileUpdateError.collectAsState()
             AccountProfileScreen(
                 roleLabel = "Property Owner",
                 fullName = profile?.fullName.orEmpty(),
                 email = authViewModel.currentUserEmail.orEmpty(),
+                phoneNumber = profile?.phoneNumber.orEmpty(),
+                accountStatus = profile?.accountStatus.orEmpty(),
                 propertyName = profile?.propertyName.orEmpty(),
+                isSaving = isSaving,
+                message = updateMessage,
+                errorMessage = updateError,
+                onSaveProfile = authViewModel::updatePersonalDetails,
+                onResetPassword = authViewModel::sendPasswordResetEmail,
+                onContactAdmin = onContactAdmin,
+                onAboutUs = {},
+                onPrivacyPolicy = {},
+                onTerms = {},
+                onLogout = onLogout,
                 onBack = { navController.popBackStack() }
             )
         }
