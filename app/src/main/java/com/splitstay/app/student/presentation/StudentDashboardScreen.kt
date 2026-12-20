@@ -25,14 +25,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitstay.app.ui.theme.ArcticBlue
+import com.splitstay.app.ui.theme.SoftCoral
+import com.splitstay.app.ui.theme.SecondaryText
+import com.splitstay.app.ui.theme.SlateText
+import com.splitstay.app.ui.theme.AppBackground
+import com.splitstay.app.ui.theme.BrandIndigoDark
 import com.splitstay.app.ui.theme.Lavender
 import com.splitstay.app.ui.theme.CoolMint
 import com.splitstay.app.ui.theme.SkyBlue
 
-private val StudentBlue = Color(0xFF34405B)
-private val StudentBackground = Color(0xFFF5F9FF)
-private val StudentText = Color(0xFF28334A)
-private val StudentSecondary = Color(0xFF687086)
+private val StudentBlue = BrandIndigoDark
+private val StudentBackground = AppBackground
+private val StudentText = SlateText
+private val StudentSecondary = SecondaryText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,7 +106,7 @@ fun StudentDashboardScreen(
                 if (errorMessage != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF0D9)),
+                        colors = CardDefaults.cardColors(containerColor = SoftCoral),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
