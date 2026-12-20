@@ -48,8 +48,6 @@ import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.booking.data.BookingStatus
 import com.splitstay.app.booking.data.ExtensionRequestStatus
 import com.splitstay.app.booking.data.MoveOutRequestStatus
-import com.splitstay.app.booking.data.OwnerDecisionStatus
-import com.splitstay.app.booking.data.TokenPaymentStatus
 import com.splitstay.app.booking.presentation.BookingViewModel
 import com.splitstay.app.property.data.PropertyListing
 import com.splitstay.app.room.data.Bed
@@ -147,35 +145,10 @@ fun OwnerRoomBedManagementScreen(
         }
     }
 
-    // A booking remains PENDING until the student's token payment is verified.
-    // OwnerDecisionStatus determines whether the owner has already decided.
-    val pendingBookingRequests = remember(bookingsForSelectedBed) {
-        bookingsForSelectedBed.filter { booking ->
-            booking.status == BookingStatus.PENDING.name &&
-                    booking.ownerDecisionStatus == OwnerDecisionStatus.PENDING.name
-        }
-    }
-
-    // Approved by owner, but the student has not completed token payment yet.
-    val awaitingTokenPaymentBookings = remember(bookingsForSelectedBed) {
-        bookingsForSelectedBed.filter { booking ->
-            booking.status == BookingStatus.PENDING.name &&
-                    booking.ownerDecisionStatus == OwnerDecisionStatus.APPROVED.name &&
-                    booking.tokenPaymentStatus == TokenPaymentStatus.PENDING.name
-        }
-    }
-
     val currentStudentBookings = remember(bookingsForSelectedBed) {
         bookingsForSelectedBed.filter { booking ->
             booking.status == BookingStatus.APPROVED.name &&
                     booking.tokenPaymentStatus == TokenPaymentStatus.VERIFIED.name
-        }
-    }
-
-    val bookingHistory = remember(bookingsForSelectedBed) {
-        bookingsForSelectedBed.filter { booking ->
-            booking.status != BookingStatus.PENDING.name &&
-                    booking.status != BookingStatus.APPROVED.name
         }
     }
 
