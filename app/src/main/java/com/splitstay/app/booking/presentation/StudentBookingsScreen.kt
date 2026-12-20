@@ -685,14 +685,14 @@ private fun StudentBookingCard(
                         )
                         Text(
                             "The bed is expected to become available from: " +
-                                    booking.bedAvailableFrom,
+                                    displayDate(booking.bedAvailableFrom),
                             style = MaterialTheme.typography.bodySmall
                         )
 
                         if (booking.actualVacatedDate.isNotBlank()) {
                             Text(
                                 "Owner confirmed actual vacancy on: " +
-                                        booking.actualVacatedDate,
+                                        displayDate(booking.actualVacatedDate),
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.bodySmall
                             )
