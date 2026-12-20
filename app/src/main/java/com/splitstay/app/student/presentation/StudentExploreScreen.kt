@@ -248,14 +248,6 @@ fun StudentExploreScreen(
                     }
 
                     else -> {
-                        Text(
-                            text = "${filteredProperties.size} properties found",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
                         if (showMap) {
                             val mappedProperties = filteredProperties.filter {
                                 it.latitude in -90.0..90.0 &&
@@ -271,7 +263,7 @@ fun StudentExploreScreen(
                                     ) {
                                         Text("No property pins yet", style = MaterialTheme.typography.titleMedium)
                                         Text(
-                                            "Owners need to add a map location to their property before it appears here.",
+                                            "No property locations available.",
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
