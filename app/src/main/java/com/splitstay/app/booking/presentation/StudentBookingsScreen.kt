@@ -335,10 +335,15 @@ fun StudentBookingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     statusFilters.forEach { filter ->
+                        val count = if (filter == "All") {
+                            state.bookings.size
+                        } else {
+                            state.bookings.count { it.status.equals(filter, ignoreCase = true) }
+                        }
                         FilterChip(
                             selected = selectedStatusFilter == filter,
                             onClick = { selectedStatusFilter = filter },
-                            label = { Text(filter) }
+                            label = { Text("$filter ($count)") }
                         )
                     }
                 }
