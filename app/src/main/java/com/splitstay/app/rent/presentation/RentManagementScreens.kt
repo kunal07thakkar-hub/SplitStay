@@ -54,10 +54,17 @@ private fun rupees(value: Double): String =
 @Composable
 fun StudentRentManagementScreen(
     viewModel: RentViewModel,
+    bookings: List<Booking> = emptyList(),
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     var expandedKey by remember { mutableStateOf("") }
+    val currentBooking = bookings.filter {
+        it.status == "APPROVED" ||
+                (it.status == "PENDING" &&
+                        it.ownerDecisionStatus == "APPROVED" &&
+                        it.tokenPaymentStatus == "VERIFIED")
+    }.maxByOrNull { it.createdAt?.toDate()?.time ?: 0L }
 
     LaunchedEffect(Unit) {
         viewModel.observeStudentCycles()
@@ -86,8 +93,26 @@ fun StudentRentManagementScreen(
                 Text(it, color = MaterialTheme.colorScheme.primary)
             }
 
+            currentBooking?.let { booking ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Your current stay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(booking.propertyName, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Room ${booking.roomNumber.ifBlank { "—" }} • Bed ${booking.bedNumber.ifBlank { "—" }}",
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text("Move-in: ${booking.moveInDate.ifBlank { "Date not available" }}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
             Text(
-                "Your booking token is non-refundable and is adjusted against rent. If it exceeds the first month’s prorated rent, the unused amount carries forward to the next month during your stay.",
+                "Your booking token is adjusted against rent. Any unused amount carries forward to the next rent cycle during your stay.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
@@ -113,7 +138,7 @@ fun StudentRentManagementScreen(
                 )
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
