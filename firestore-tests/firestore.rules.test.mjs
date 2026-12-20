@@ -1907,6 +1907,32 @@ describe("SplitStay two-step booking cancellation security", () => {
         await assertSucceeds(ownerVerifiesTokenPayment());
     });
 
+    it("allows users to register only their own Android FCM device token", async () => {
+        const db = studentContext().firestore();
+        await assertSucceeds(setDoc(doc(db, `users/${STUDENT_ID}/devices/device-1`), {
+            token: "fcm-device-token-abcdefghijklmnopqrstuvwxyz",
+            platform: "ANDROID",
+            updatedAt: serverTimestamp()
+        }));
+        await assertFails(setDoc(doc(db, `users/${OTHER_STUDENT_ID}/devices/device-2`), {
+            token: "fcm-device-token-abcdefghijklmnopqrstuvwxyz",
+            platform: "ANDROID",
+            updatedAt: serverTimestamp()
+        }));
+    });
+
+    it("does not allow clients to forge trusted notification inbox records", async () => {
+        const db = studentContext().firestore();
+        await assertFails(setDoc(doc(db, `users/${STUDENT_ID}/notifications/fake`), {
+            title: "Fake payment verified",
+            body: "This must be created by a trusted sender.",
+            type: "PAYMENT_UPDATE",
+            route: "STUDENT_BOOKINGS",
+            read: false,
+            createdAt: serverTimestamp()
+        }));
+    });
+
     it("allows the owner to reject a submitted token payment", async () => {
         await seedScenario({
             attemptStatus: "SUBMITTED",
