@@ -319,11 +319,12 @@ private fun StudentRentCycleCard(
 fun OwnerRentManagementScreen(
     viewModel: RentViewModel,
     bookings: List<Booking> = emptyList(),
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    initialView: String = "Payments"
 ) {
     val state by viewModel.uiState.collectAsState()
     var expandedKey by remember { mutableStateOf("") }
-    var selectedView by remember { mutableStateOf("Payments") }
+    var selectedView by remember(initialView) { mutableStateOf(initialView) }
     val currentResidents = bookings.filter { booking ->
         booking.status == "APPROVED" &&
                 booking.actualVacatedDate.isBlank() &&
