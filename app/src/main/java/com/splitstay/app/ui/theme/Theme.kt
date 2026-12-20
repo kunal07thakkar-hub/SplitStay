@@ -5,8 +5,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 private val SplitStayLightColorScheme = lightColorScheme(
-    primary = Periwinkle,
-    onPrimary = BrandIndigoDark,
+    // Use a dark neutral for readable actions; the five approved colours remain
+    // the accent surfaces and supporting visual language.
+    primary = BrandIndigoDark,
+    onPrimary = CardWhite,
     primaryContainer = ArcticBlue,
     onPrimaryContainer = BrandIndigoDark,
     secondary = SkyBlue,
