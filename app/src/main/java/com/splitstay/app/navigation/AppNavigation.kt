@@ -81,28 +81,60 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
 
     LaunchedEffect(isRestoringSession, authUiState) {
         if (!isRestoringSession) return@LaunchedEffect
-        val destination: Any? = when (authUiState) {
-            AuthUiState.StudentProfileReady -> StudentHome
-            AuthUiState.OwnerKycRequired -> OwnerKycRequired
-            AuthUiState.OwnerPendingApproval -> OwnerPendingApproval
-            AuthUiState.OwnerProfileReady -> OwnerHome
-            AuthUiState.AdminReady -> AdminDashboard
-            AuthUiState.EmailVerificationRequired -> EmailVerification
-            is AuthUiState.Error -> RoleSelection
-            else -> null
-        }
-        if (destination != null) {
+        fun finishRestore() {
             isRestoringSession = false
-            when (destination) {
-                StudentHome -> navController.navigate(StudentHome)
-                OwnerKycRequired -> navController.navigate(OwnerKycRequired)
-                OwnerPendingApproval -> navController.navigate(OwnerPendingApproval)
-                OwnerHome -> navController.navigate(OwnerHome)
-                AdminDashboard -> navController.navigate(AdminDashboard)
-                EmailVerification -> navController.navigate(EmailVerification)
-                else -> navController.navigate(RoleSelection)
+        }
+        when (authUiState) {
+            AuthUiState.StudentProfileReady -> {
+                finishRestore()
+                navController.navigate(StudentHome) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
             }
-            navController.popBackStack<Splash>(inclusive = true)
+            AuthUiState.OwnerKycRequired -> {
+                finishRestore()
+                navController.navigate(OwnerKycRequired) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.OwnerPendingApproval -> {
+                finishRestore()
+                navController.navigate(OwnerPendingApproval) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.OwnerProfileReady -> {
+                finishRestore()
+                navController.navigate(OwnerHome) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.AdminReady -> {
+                finishRestore()
+                navController.navigate(AdminDashboard) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.EmailVerificationRequired -> {
+                finishRestore()
+                navController.navigate(EmailVerification) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            is AuthUiState.Error -> {
+                finishRestore()
+                navController.navigate(RoleSelection) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            else -> Unit
         }
     }
 
