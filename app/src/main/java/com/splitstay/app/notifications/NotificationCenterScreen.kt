@@ -62,9 +62,6 @@ fun NotificationCenterScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.observe() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh notifications")
-                    }
                     if (unreadCount > 0) {
                         TextButton(onClick = viewModel::markAllRead) {
                             Text("Mark all read")
