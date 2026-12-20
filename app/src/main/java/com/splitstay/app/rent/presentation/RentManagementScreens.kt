@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.splitstay.app.booking.data.Booking
+import com.splitstay.app.util.displayDate
 import com.splitstay.app.rent.data.RentCycle
 import com.splitstay.app.rent.data.RentPaymentAttempt
 import com.splitstay.app.rent.data.RentPaymentStatus
@@ -118,7 +119,7 @@ fun StudentRentManagementScreen(
                             "Room ${booking.roomNumber.ifBlank { "—" }} • Bed ${booking.bedNumber.ifBlank { "—" }}",
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
-                        Text("Move-in: ${booking.moveInDate.ifBlank { "Date not available" }}", style = MaterialTheme.typography.bodySmall)
+                        Text("Move-in: ${booking.moveInDate.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Date not available"}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -240,7 +241,7 @@ private fun StudentRentCycleCard(
 
             if (expanded) {
                 Text("Rent due: ${rupees(cycle.amountDue)}")
-                Text("Occupied period: ${cycle.periodStart} to ${cycle.periodEnd}")
+                Text("Occupied period: ${displayDate(cycle.periodStart)} to ${displayDate(cycle.periodEnd)}")
                 Text("Verified rent payments: ${rupees(cycle.amountPaid)}")
                 if (cycle.tokenCreditApplied > 0.009) {
                     Text("Booking token adjusted: ${rupees(cycle.tokenCreditApplied)}", color = MaterialTheme.colorScheme.primary)
@@ -248,7 +249,7 @@ private fun StudentRentCycleCard(
                 if (cycle.creditAmount > 0.009) {
                     Text("Credit / overpayment: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
                 }
-                Text("Due date: ${cycle.dueDate} • Grace through ${cycle.graceEndDate}")
+                Text("Due date: ${displayDate(cycle.dueDate)} • Grace through ${displayDate(cycle.graceEndDate)}")
                 when (cycle.displayStatus()) {
                     "VOIDED" -> Text("This rent cycle was voided after the approved move-out date changed.")
                     "CREDIT" -> Text("This cycle has an overpayment credit to settle: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
