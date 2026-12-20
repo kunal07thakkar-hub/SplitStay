@@ -202,7 +202,7 @@ fun AccountProfileScreen(
                     OutlinedTextField(
                         value = editedPhone,
                         onValueChange = { editedPhone = it },
-                        label = { Text("Mobile number (+91...)") },
+                        label = { Text("Mobile number (10 digits or country code)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
