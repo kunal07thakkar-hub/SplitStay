@@ -401,6 +401,7 @@ describe("SplitStay owner property editing security", () => {
                 pincode: "380001",
                 description: "Original description",
                 monthlyRent: 7000,
+                amenities: ["Free Wi-Fi"],
                 createdAt: Timestamp.now()
             });
         });
