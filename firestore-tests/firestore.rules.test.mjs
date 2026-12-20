@@ -470,6 +470,9 @@ describe("SplitStay owner property editing security", () => {
             coverImageUrl: "http://images.example.com/pg-front.jpg"
         }));
         await assertFails(updateDoc(doc(db, propertyDocPath), {
+            amenities: []
+        }));
+        await assertFails(updateDoc(doc(db, propertyDocPath), {
             amenities: Array.from({ length: 25 }, (_, index) => "Amenity " + index)
         }));
         await assertFails(updateDoc(doc(db, propertyDocPath), {
