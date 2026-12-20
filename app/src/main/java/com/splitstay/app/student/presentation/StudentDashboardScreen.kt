@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -221,6 +223,15 @@ private fun DashboardPropertyCard(property: PropertyListing, onClick: () -> Unit
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            if (property.coverImageUrl.isNotBlank()) {
+                AsyncImage(
+                    model = property.coverImageUrl,
+                    contentDescription = "Photo of ${property.propertyName}",
+                    modifier = Modifier.fillMaxWidth().height(130.dp),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
             Text(property.propertyName.ifBlank { "PG accommodation" }, fontWeight = FontWeight.SemiBold, color = StudentText)
             Spacer(modifier = Modifier.height(5.dp))
             Text(
