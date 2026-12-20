@@ -382,7 +382,8 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             OwnerApplicationStatusScreen(
                 application = application,
                 isLoading = isLoading,
-                errorMessage = errorMessage
+                errorMessage = errorMessage,
+                onRefresh = { kycViewModel.observeMyApplication() }
             )
         }
 
