@@ -16,9 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,6 +35,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -55,8 +59,13 @@ fun StudentPropertyDetailsScreen(
             TopAppBar(
                 title = { Text("Property details") },
                 navigationIcon = {
-                    OutlinedButton(onClick = onBack) {
-                        Text("Back")
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh property details")
                     }
                 }
             )
@@ -86,7 +95,7 @@ fun StudentPropertyDetailsScreen(
                             AsyncImage(
                                 model = property.coverImageUrl,
                                 contentDescription = "Photo of ${property.propertyName}",
-                                modifier = Modifier.fillMaxWidth().height(220.dp),
+                                modifier = Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(24.dp)),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
@@ -187,11 +196,11 @@ fun StudentPropertyDetailsScreen(
                                                     shape = RoundedCornerShape(14.dp),
                                                     color = MaterialTheme.colorScheme.primaryContainer
                                                 ) {
-                                                    androidx.compose.material3.Icon(
-                                                        Icons.Default.CheckCircle,
-                                                        contentDescription = null,
+                                                    Icon(
+                                                        amenityIcon(amenity),
+                                                        contentDescription = amenity,
                                                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                        modifier = Modifier.padding(11.dp)
+                                                        modifier = Modifier.padding(11.dp).size(22.dp)
                                                     )
                                                 }
                                                 Text(
@@ -314,6 +323,26 @@ fun StudentPropertyDetailsScreen(
             }
         }
     }
+}
+
+private fun amenityIcon(amenity: String): ImageVector = when (amenity.trim().lowercase()) {
+    "free wi-fi" -> Icons.Default.Wifi
+    "late-night entry" -> Icons.Default.AccessTime
+    "car parking" -> Icons.Default.LocalParking
+    "24×7 electricity", "electricity included" -> Icons.Default.Power
+    "laundry", "washing machine" -> Icons.Default.LocalLaundryService
+    "cooking allowed" -> Icons.Default.Restaurant
+    "air conditioning" -> Icons.Default.AcUnit
+    "24×7 water", "ro water" -> Icons.Default.WaterDrop
+    "fridge" -> Icons.Default.Kitchen
+    "geyser" -> Icons.Default.Whatshot
+    "police verification" -> Icons.Default.VerifiedUser
+    "cctv" -> Icons.Default.Videocam
+    "two-wheeler parking" -> Icons.Default.TwoWheeler
+    "temple nearby" -> Icons.Default.Place
+    "balcony" -> Icons.Default.Deck
+    "shop nearby" -> Icons.Default.Store
+    else -> Icons.Default.CheckCircle
 }
 
 @Composable
