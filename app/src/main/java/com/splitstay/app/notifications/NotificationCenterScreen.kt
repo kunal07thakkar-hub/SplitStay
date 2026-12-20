@@ -113,8 +113,6 @@ fun NotificationCenterScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text("No notifications yet", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                        )
                     }
                 }
                 else -> {
