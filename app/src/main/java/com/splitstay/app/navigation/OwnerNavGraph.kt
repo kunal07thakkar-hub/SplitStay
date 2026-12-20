@@ -115,7 +115,8 @@ fun NavGraphBuilder.ownerNavGraph(
                 onAddProperty = { navController.navigate(OwnerAddProperty) },
                 onEditProperty = { property ->
                     navController.navigate(OwnerEditProperty(property.id))
-                }
+                },
+                onBack = { navController.popBackStack() }
             )
         }
 
