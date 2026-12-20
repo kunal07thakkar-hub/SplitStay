@@ -757,6 +757,9 @@ fun OwnerAddPropertyScreen(
                     value = address,
                     onValueChange = {
                         address = it
+                        latitude = 0.0
+                        longitude = 0.0
+                        locationMessage = "Address changed. Find the map location again before saving."
                         validationError = null
                     },
                     label = "Full address",
@@ -769,6 +772,9 @@ fun OwnerAddPropertyScreen(
                     value = city,
                     onValueChange = {
                         city = it
+                        latitude = 0.0
+                        longitude = 0.0
+                        locationMessage = "City changed. Find the map location again before saving."
                         validationError = null
                     },
                     label = "City",
