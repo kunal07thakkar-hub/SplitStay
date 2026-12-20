@@ -1,6 +1,8 @@
 
 package com.splitstay.app.owner.presentation
 
+import android.location.Geocoder
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,6 +15,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,6 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitstay.app.property.data.PropertyListing
 import com.splitstay.app.property.data.PropertyDraft
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 private val OwnerBlue = Color(0xFF273469)
 private val OwnerBackground = Color(0xFFF7F6F2)
@@ -575,6 +582,11 @@ fun OwnerAddPropertyScreen(
     var description by remember(initialProperty?.id) { mutableStateOf(initialProperty?.description.orEmpty()) }
     var coverImageUrl by remember(initialProperty?.id) { mutableStateOf(initialProperty?.coverImageUrl.orEmpty()) }
     var amenitiesText by remember(initialProperty?.id) { mutableStateOf(initialProperty?.amenities?.joinToString(", ").orEmpty()) }
+    var latitude by remember(initialProperty?.id) { mutableStateOf(initialProperty?.latitude ?: 0.0) }
+    var longitude by remember(initialProperty?.id) { mutableStateOf(initialProperty?.longitude ?: 0.0) }
+    var locationMessage by remember(initialProperty?.id) { mutableStateOf("") }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var monthlyRent by remember(initialProperty?.id) { mutableStateOf(initialProperty?.monthlyRent?.takeIf { it > 0 }?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "") }
     var expandedType by remember { mutableStateOf(false) }
     var expandedGender by remember { mutableStateOf(false) }
@@ -769,6 +781,55 @@ fun OwnerAddPropertyScreen(
             }
 
             item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE5E8F2)),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Map location", fontWeight = FontWeight.SemiBold, color = OwnerBlue)
+                        Text(
+                            if (latitude != 0.0 || longitude != 0.0) "Location saved: %.5f, %.5f".format(Locale.US, latitude, longitude)
+                            else "Add a map pin so students can find your property on the map.",
+                            fontSize = 12.sp,
+                            color = OwnerText
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    locationMessage = "Finding address…"
+                                    val result = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            val geocoder = Geocoder(context, Locale.getDefault())
+                                            @Suppress("DEPRECATION")
+                                            geocoder.getFromLocationName(
+                                                listOf(address, city, pincode, "India").filter { it.isNotBlank() }.joinToString(", "),
+                                                1
+                                            )?.firstOrNull()
+                                        }
+                                    }.getOrNull()
+                                    if (result != null) {
+                                        latitude = result.latitude
+                                        longitude = result.longitude
+                                        locationMessage = "Map pin located. Save the property to publish it."
+                                    } else {
+                                        locationMessage = "Address could not be located. Check the address and try again."
+                                    }
+                                }
+                            },
+                            enabled = address.isNotBlank() && city.isNotBlank() && !isSaving
+                        ) {
+                            Icon(Icons.Default.LocationOn, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Find map location")
+                        }
+                        if (locationMessage.isNotBlank()) {
+                            Text(locationMessage, fontSize = 12.sp, color = OwnerText)
+                        }
+                    }
+                }
+            }
+
+            item {
                 Text(
                     "Rent and description",
                     fontSize = 17.sp,
@@ -891,7 +952,9 @@ fun OwnerAddPropertyScreen(
                                             .map { it.trim() }
                                             .filter { it.isNotBlank() }
                                             .distinct()
-                                            .take(12)
+                                            .take(12),
+                                        latitude = latitude,
+                                        longitude = longitude
                                     )
                                 )
                             }
