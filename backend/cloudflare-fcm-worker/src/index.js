@@ -145,7 +145,145 @@ async function sendNotification(request, env) {
   });
 }
 
+async function pollBookingChanges(env) {
+  const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  const projectId = env.FIREBASE_PROJECT_ID || serviceAccount.project_id;
+  const token = await accessToken(serviceAccount);
+  const base = "https://firestore.googleapis.com/v1/projects/" + projectId +
+    "/databases/(default)/documents";
+  let pageToken = "";
+  let scanned = 0;
+
+  do {
+    const url = base + "/bookings?pageSize=500" +
+      (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : "");
+    const page = await firestoreRequest(url, token);
+    for (const document of page.documents || []) {
+      const fields = document.fields || {};
+      const read = name => fields[name]?.stringValue || "";
+      const bookingId = document.name.split("/").pop();
+      const studentId = read("studentId");
+      const ownerId = read("ownerId");
+      if (!bookingId || !studentId || !ownerId) continue;
+
+      const state = {
+        status: read("status"),
+        ownerDecisionStatus: read("ownerDecisionStatus"),
+        tokenPaymentStatus: read("tokenPaymentStatus"),
+        tokenPaymentAttemptStatus: read("tokenPaymentAttemptStatus"),
+        moveOutRequestStatus: read("moveOutRequestStatus"),
+        extensionRequestStatus: read("extensionRequestStatus")
+      };
+      const stateKey = "booking:" + bookingId;
+      const previousJson = await env.BOOKING_STATE.get(stateKey);
+      if (!previousJson) {
+        await env.BOOKING_STATE.put(stateKey, JSON.stringify(state));
+        scanned++;
+        continue;
+      }
+      const previous = JSON.parse(previousJson);
+      const changed = [];
+      if (previous.ownerDecisionStatus !== state.ownerDecisionStatus &&
+          ["APPROVED", "REJECTED"].includes(state.ownerDecisionStatus)) {
+        changed.push({
+          recipientUid: studentId,
+          title: state.ownerDecisionStatus === "APPROVED" ? "Booking approved" : "Booking request declined",
+          body: state.ownerDecisionStatus === "APPROVED"
+            ? "The property owner approved your booking. Complete the token payment to confirm your stay."
+            : "The property owner declined your booking request.",
+          type: "BOOKING_UPDATE",
+          route: "STUDENT_BOOKINGS"
+        });
+      }
+      if (previous.tokenPaymentAttemptStatus !== state.tokenPaymentAttemptStatus &&
+          ["SUBMITTED", "UNDER_REVIEW"].includes(state.tokenPaymentAttemptStatus)) {
+        changed.push({
+          recipientUid: ownerId,
+          title: "Token payment submitted",
+          body: "A student submitted token payment details for a booking. Review the payment in Booking Requests.",
+          type: "PAYMENT_UPDATE",
+          route: "OWNER_BOOKINGS"
+        });
+      }
+      if (previous.tokenPaymentStatus !== state.tokenPaymentStatus &&
+          ["VERIFIED", "FAILED", "EXPIRED"].includes(state.tokenPaymentStatus)) {
+        changed.push({
+          recipientUid: studentId,
+          title: state.tokenPaymentStatus === "VERIFIED" ? "Token payment verified" : "Token payment update",
+          body: state.tokenPaymentStatus === "VERIFIED"
+            ? "Your token payment has been verified. Your booking is confirmed."
+            : "Your token payment needs attention. Open your bookings for details.",
+          type: "PAYMENT_UPDATE",
+          route: "STUDENT_BOOKINGS"
+        });
+      }
+      if (previous.moveOutRequestStatus !== state.moveOutRequestStatus &&
+          state.moveOutRequestStatus === "PENDING") {
+        changed.push({
+          recipientUid: ownerId,
+          title: "Move-out request",
+          body: "A student submitted a move-out request. Review it in Booking Requests.",
+          type: "BOOKING_UPDATE",
+          route: "OWNER_BOOKINGS"
+        });
+      }
+      if (previous.extensionRequestStatus !== state.extensionRequestStatus &&
+          state.extensionRequestStatus === "PENDING") {
+        changed.push({
+          recipientUid: ownerId,
+          title: "Extension request",
+          body: "A student requested to extend their stay. Review it in Booking Requests.",
+          type: "BOOKING_UPDATE",
+          route: "OWNER_BOOKINGS"
+        });
+      }
+      if (previous.extensionRequestStatus !== state.extensionRequestStatus &&
+          ["APPROVED", "REJECTED"].includes(state.extensionRequestStatus)) {
+        changed.push({
+          recipientUid: studentId,
+          title: state.extensionRequestStatus === "APPROVED" ? "Extension approved" : "Extension declined",
+          body: state.extensionRequestStatus === "APPROVED"
+            ? "Your stay extension was approved."
+            : "Your stay extension was declined.",
+          type: "BOOKING_UPDATE",
+          route: "STUDENT_BOOKINGS"
+        });
+      }
+      if (previous.status !== state.status &&
+          ["CANCELLED", "COMPLETED"].includes(state.status)) {
+        const body = state.status === "CANCELLED"
+          ? "A booking has been cancelled. Open SplitStay to review the latest status."
+          : "A booking has been marked completed.";
+        changed.push(
+          { recipientUid: studentId, title: "Booking status updated", body, type: "BOOKING_UPDATE", route: "STUDENT_BOOKINGS" },
+          { recipientUid: ownerId, title: "Booking status updated", body, type: "BOOKING_UPDATE", route: "OWNER_BOOKINGS" }
+        );
+      }
+
+      for (const notification of changed) {
+        const result = await sendNotification(
+          new Request("https://internal/send", {
+            method: "POST",
+            headers: { authorization: "Bearer " + env.SPLITSTAY_WEBHOOK_SECRET, "content-type": "application/json" },
+            body: JSON.stringify(notification)
+          }),
+          env
+        );
+        if (!result.ok) throw new Error("Could not deliver booking notification for " + bookingId);
+      }
+      await env.BOOKING_STATE.put(stateKey, JSON.stringify(state));
+      scanned++;
+    }
+    pageToken = page.nextPageToken || "";
+  } while (pageToken);
+
+  return scanned;
+}
+
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(pollBookingChanges(env));
+  },
   async fetch(request, env) {
     if (request.method === "GET" && new URL(request.url).pathname === "/health") {
       return Response.json({ service: "SplitStay FCM sender", status: "ok" });
