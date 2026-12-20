@@ -63,6 +63,7 @@ fun AccountProfileScreen(
     ownerPayeeName: String = "",
     ownerQrImageUrl: String = "",
     isLoadingOwnerUpi: Boolean = false,
+    isRefreshing: Boolean = false,
     isSavingOwnerUpi: Boolean = false,
     ownerUpiError: String? = null,
     onSaveOwnerUpi: (String, String, String) -> Unit = { _, _, _ -> },
@@ -100,7 +101,7 @@ fun AccountProfileScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { insets ->
         PullToRefreshBox(
-            isRefreshing = isLoadingOwnerUpi,
+            isRefreshing = isRefreshing || isLoadingOwnerUpi,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(insets)
         ) {
