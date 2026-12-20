@@ -252,7 +252,8 @@ fun NavGraphBuilder.ownerNavGraph(
                 viewModel = rentViewModel,
                 bookings = bookingState.bookings,
                 onBack = { navController.popBackStack() },
-                initialView = initialView
+                initialView = initialView,
+                onManageStudents = { navController.navigate(OwnerRoomBedManagement) }
             )
         }
     }
