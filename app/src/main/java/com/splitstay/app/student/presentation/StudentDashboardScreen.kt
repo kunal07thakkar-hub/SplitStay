@@ -21,10 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val StudentBlue = Color(0xFF2878B8)
-private val StudentBackground = Color(0xFFF8FAFC)
-private val StudentText = Color(0xFF334155)
-private val StudentSecondary = Color(0xFF64748B)
+private val StudentBlue = Color(0xFF273469)
+private val StudentBackground = Color(0xFFF7F6F2)
+private val StudentText = Color(0xFF30364A)
+private val StudentSecondary = Color(0xFF687086)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
