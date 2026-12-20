@@ -83,7 +83,6 @@ fun StudentDashboardScreen(
                             fontWeight = FontWeight.Bold,
                             color = StudentText
                         )
-                        Text("Find a place that feels like home.", color = StudentSecondary, fontSize = 13.sp)
                     }
                     Surface(shape = CircleShape, color = ArcticBlue, modifier = Modifier.size(56.dp)) {
                         IconButton(onClick = onProfileClick) {
@@ -156,21 +155,21 @@ fun StudentDashboardScreen(
                     title = if (latestActiveBooking == null) "Your Booking Status" else "${activeBookings.size} Active Booking${if (activeBookings.size == 1) "" else "s"}",
                     description = latestActiveBooking?.let {
                         "${it.propertyName} • Room ${it.roomNumber.ifBlank { "—" }} • Bed ${it.bedNumber.ifBlank { "—" }}"
-                    } ?: "No confirmed stay yet. Explore properties to find your next home.",
+                    } ?: "No confirmed stay yet.",
                     onClick = if (latestActiveBooking == null) onSearchClick else onBookingsClick
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 DashboardActionCard(
                     icon = Icons.Default.AccountBalanceWallet,
                     title = "My Rent & Payments",
-                    description = "View monthly bills, outstanding rent and payment history.",
+                    description = "Bills, outstanding rent and payment history.",
                     onClick = onRentClick
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 DashboardActionCard(
                     icon = Icons.Default.MarkEmailUnread,
                     title = "My Bed Inquiries",
-                    description = "Check owner responses to your inquiries.",
+                    description = "Owner responses to your inquiries.",
                     onClick = onInquiriesClick
                 )
                 Spacer(modifier = Modifier.height(24.dp))
