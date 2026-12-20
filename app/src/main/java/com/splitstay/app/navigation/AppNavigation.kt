@@ -59,7 +59,7 @@ import com.splitstay.app.room.presentation.RoomBedViewModel
 import com.splitstay.app.room.presentation.RoomBedViewModelFactory
 
 @Composable
-fun AppNavigation(internetAvailable: Boolean) {
+fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null) {
     val navController = rememberNavController()
     val context = LocalContext.current
 
@@ -122,6 +122,21 @@ fun AppNavigation(internetAvailable: Boolean) {
     )
 
     NavHost(navController = navController, startDestination = Splash) {
+        androidx.compose.runtime.LaunchedEffect(notificationRoute) {
+            if (notificationRoute != null) {
+                when (notificationRoute) {
+                    "STUDENT_BOOKINGS" -> navController.navigate(StudentBookings)
+                    "OWNER_BOOKINGS" -> navController.navigate(OwnerBookingRequests)
+                    "STUDENT_RENT" -> navController.navigate(StudentRentManagement)
+                    "OWNER_RENT" -> navController.navigate(OwnerRentManagement)
+                    "STUDENT_INQUIRIES" -> navController.navigate(StudentBedInquiries)
+                    "OWNER_INQUIRIES" -> navController.navigate(OwnerBookingRequests)
+                    "OWNER_PROPERTIES" -> navController.navigate(OwnerProperties)
+                    else -> navController.navigate(NotificationCenter)
+                }
+            }
+        }
+
         composable<Splash> {
             SplitStaySplashScreen(
                 internetAvailable = internetAvailable,
