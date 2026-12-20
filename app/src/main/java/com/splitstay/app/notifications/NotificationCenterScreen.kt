@@ -35,8 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.text.SimpleDateFormat
-import java.util.Locale
+import com.splitstay.app.util.displayDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -153,8 +152,7 @@ fun NotificationCenterScreen(
                                     Text(notification.body, style = MaterialTheme.typography.bodyMedium)
                                     notification.createdAt?.let {
                                         Text(
-                                            SimpleDateFormat("dd-MM-yyyy, hh:mm a", Locale.getDefault())
-                                                .format(it.toDate()),
+                                            displayDateTime(it.toDate()),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
