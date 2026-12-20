@@ -425,13 +425,15 @@ describe("SplitStay owner property editing security", () => {
                 "Laundry", "Cooking allowed", "Air conditioning", "24×7 water",
                 "Fridge", "Geyser", "Police verification", "CCTV",
                 "Two-wheeler parking", "Electricity included", "Temple nearby",
-                "Balcony", "Shop nearby", "RO water", "Washing machine"
+                "Balcony", "Shop nearby", "RO water", "Washing machine",
+                "Study table", "Wardrobe / locker", "Housekeeping", "Common lounge",
+                "Fire safety"
             ],
             latitude: 23.0225,
             longitude: 72.5714
         }));
     });
-    it("allows an approved owner to create a property with all 19 selectable amenities", async () => {
+    it("allows an approved owner to create a property with all 24 selectable amenities", async () => {
         await seedProperty();
         const db = ownerContext().firestore();
         await assertSucceeds(setDoc(doc(db, "properties/property-with-amenities"), {
@@ -450,7 +452,9 @@ describe("SplitStay owner property editing security", () => {
                 "Laundry", "Cooking allowed", "Air conditioning", "24×7 water",
                 "Fridge", "Geyser", "Police verification", "CCTV",
                 "Two-wheeler parking", "Electricity included", "Temple nearby",
-                "Balcony", "Shop nearby", "RO water", "Washing machine"
+                "Balcony", "Shop nearby", "RO water", "Washing machine",
+                "Study table", "Wardrobe / locker", "Housekeeping", "Common lounge",
+                "Fire safety"
             ],
             latitude: 23.0225,
             longitude: 72.5714,
