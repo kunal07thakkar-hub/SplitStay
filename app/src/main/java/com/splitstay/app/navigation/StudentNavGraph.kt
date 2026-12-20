@@ -68,7 +68,8 @@ fun NavGraphBuilder.studentNavGraph(
                 onPropertyClick = { propertyId -> navController.navigate(StudentPropertyDetails(propertyId)) },
                 onInquiriesClick = { navController.navigate(StudentBedInquiries) },
                 onRentClick = { navController.navigate(StudentRentManagement) },
-                onProfileClick = { navController.navigate(StudentProfile) }
+                onProfileClick = { navController.navigate(StudentProfile) },
+                onNotificationsClick = { navController.navigate(NotificationCenter) }
             )
         }
 
