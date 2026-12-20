@@ -64,7 +64,7 @@ fun StudentDashboardScreen(
                         )
                         Text("Find a place that feels like home.", color = StudentSecondary, fontSize = 13.sp)
                     }
-                    Surface(shape = CircleShape, color = Color(0xFFDCEBFA), modifier = Modifier.size(46.dp)) {
+                    Surface(shape = CircleShape, color = Color(0xFFE5E8F2), modifier = Modifier.size(46.dp)) {
                         IconButton(onClick = onProfileClick) {
                             Icon(Icons.Default.Person, contentDescription = "Profile", tint = StudentBlue)
                         }
@@ -78,7 +78,7 @@ fun StudentDashboardScreen(
                 if (errorMessage != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE4E1)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF0D9)),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -108,10 +108,10 @@ fun StudentDashboardScreen(
                 Text("Explore by category", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = StudentText)
                 Spacer(modifier = Modifier.height(14.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { CategoryCard("Boys PG", Icons.Default.Male, Color(0xFFEAF4FF), onSearchClick) }
-                    item { CategoryCard("Girls PG", Icons.Default.Female, Color(0xFFEDE9FE), onSearchClick) }
-                    item { CategoryCard("Hostels", Icons.Default.Apartment, Color(0xFFDCFCE7), onSearchClick) }
-                    item { CategoryCard("Shared Rooms", Icons.Default.Bed, Color(0xFFFFE4E1), onSearchClick) }
+                    item { CategoryCard("Boys PG", Icons.Default.Male, Color(0xFFE5E8F2), onSearchClick) }
+                    item { CategoryCard("Girls PG", Icons.Default.Female, Color(0xFFECEDEf), onSearchClick) }
+                    item { CategoryCard("Hostels", Icons.Default.Apartment, Color(0xFFE3F0E9), onSearchClick) }
+                    item { CategoryCard("Shared Rooms", Icons.Default.Bed, Color(0xFFFFF0D9), onSearchClick) }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
                 DashboardActionCard(
@@ -166,7 +166,7 @@ private fun DashboardActionCard(icon: ImageVector, title: String, description: S
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF4FF))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE5E8F2))
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = StudentBlue, modifier = Modifier.size(30.dp))
