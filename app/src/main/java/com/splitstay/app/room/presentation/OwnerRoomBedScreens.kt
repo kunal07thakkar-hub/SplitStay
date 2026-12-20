@@ -14,7 +14,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -215,10 +220,6 @@ fun OwnerRoomBedManagementScreen(
                     Text(
                         when {
                             selectedBed != null &&
-                                    selectedBedSection == BedManagementSection.NEW_REQUESTS ->
-                                "New Inquiries & Bookings"
-
-                            selectedBed != null &&
                                     selectedBedSection == BedManagementSection.CURRENT_STUDENT ->
                                 "Current Student"
 
@@ -237,7 +238,7 @@ fun OwnerRoomBedManagementScreen(
                     )
                 },
                 navigationIcon = {
-                    TextButton(
+                    IconButton(
                         onClick = {
                             when {
                                 selectedBed != null && selectedBedSection != null ->
@@ -259,7 +260,12 @@ fun OwnerRoomBedManagementScreen(
                             }
                         }
                     ) {
-                        Text("Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = refreshCurrentScreen) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
                 }
             )
@@ -454,36 +460,22 @@ fun OwnerRoomBedManagementScreen(
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    selectedBedSection =
-                                        BedManagementSection.NEW_REQUESTS
-                                }
+                                .clickable(onClick = onOpenBookingRequests)
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    "New Inquiries & Booking Requests",
+                                    "Booking requests",
                                     style = MaterialTheme.typography.titleMedium
                                 )
-
                                 Text(
-                                    "${pendingBookingRequests.size} awaiting owner decision • " +
-                                            "${awaitingTokenPaymentBookings.size} awaiting token payment • " +
-                                            "${bookingState.bedInquiries.count {
-                                                it.status != BedInquiryStatus.CLOSED.name
-                                            }} open inquiries"
+                                    "Manage move-ins, token verification and student inquiries.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-
-                                Text(
-                                    "Review booking requests, track approved bookings awaiting payment, and respond to inquiries."
-                                )
-
-                                Text(
-                                    "Open",
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Text("Open", color = MaterialTheme.colorScheme.primary)
                             }
                         }
 
@@ -517,67 +509,6 @@ fun OwnerRoomBedManagementScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                        }
-                    }
-
-                    selectedBed != null &&
-                            selectedBedSection == BedManagementSection.NEW_REQUESTS -> {
-                        val bed = selectedBed!!
-                        val room = selectedRoom!!
-
-                        Text(
-                            "${selectedProperty?.propertyName} • Room ${room.roomNumber} • Bed ${bed.bedNumber}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Text(
-                            "Booking activity",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                        )
-
-                        if (bookingState.isLoading && bookingsForSelectedBed.isEmpty()) {
-                            CircularProgressIndicator()
-                        }
-                        bookingState.error?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error)
-                        }
-
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("New move-in requests")
-                                    Text(pendingBookingRequests.size.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Token payments to verify")
-                                    Text(awaitingTokenPaymentBookings.size.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Student inquiries")
-                                    Text(bookingState.bedInquiries.size.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Previous booking records")
-                                    Text(bookingHistory.size.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                }
-                            }
-                        }
-
-                        Text(
-                            "Handle requests and payment verification in the dedicated Booking Requests workspace.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = onOpenBookingRequests,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Open Booking Requests")
                         }
                     }
 
