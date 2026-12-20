@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.HomeWork
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,16 +21,24 @@ import androidx.compose.ui.unit.sp
 import com.splitstay.app.kyc.data.KycApplication
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun AdminReviewDashboardScreen(
     applications: List<KycApplication>,
     isLoading: Boolean,
     errorMessage: String?,
     onApprove: (String) -> Unit,
-    onReject: (String, String) -> Unit
+    onReject: (String, String) -> Unit,
+    onRefresh: () -> Unit = {}
 ) {
     var selectedOwnerId by remember { mutableStateOf<String?>(null) }
     var rejectionReason by remember { mutableStateOf("") }
 
+    PullToRefreshBox(
+        isRefreshing = isLoading,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -178,4 +187,5 @@ private fun Detail(label: String, value: String) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(0.9f))
         Text(value.ifBlank { "—" }, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, modifier = Modifier.weight(1.1f))
     }
-}
+    }
+}}
