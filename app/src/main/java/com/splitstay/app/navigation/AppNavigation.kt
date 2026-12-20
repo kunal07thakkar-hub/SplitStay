@@ -277,7 +277,8 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
                 },
                 onReject = { ownerId, reason ->
                     kycViewModel.reviewApplication(ownerId, approved = false, reason = reason)
-                }
+                },
+                onRefresh = { kycViewModel.observePendingApplications() }
             )
         }
 
