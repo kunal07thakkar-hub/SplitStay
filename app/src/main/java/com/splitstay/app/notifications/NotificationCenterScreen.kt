@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,8 +72,13 @@ fun NotificationCenterScreen(
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = isLoading,
+            onRefresh = { viewModel.observe() },
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
@@ -162,6 +168,7 @@ fun NotificationCenterScreen(
                 }
             }
             Spacer(Modifier.padding(bottom = 4.dp))
+        }
         }
     }
 }
