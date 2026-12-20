@@ -454,7 +454,7 @@ class AuthViewModel(
      * Firebase Auth keeps the credential session; this resolves the account's
      * current role and authorization status from Firestore before navigation.
      */
-    fun restoreExistingSession() {
+    fun restoreExistingSession(onFailure: () -> Unit = {}) {
         if (_uiState.value == AuthUiState.Loading) return
         viewModelScope.launch {
             _uiState.value = AuthUiState.Loading
@@ -490,6 +490,7 @@ class AuthViewModel(
                 _uiState.value = AuthUiState.Error(
                     exception.localizedMessage ?: "Could not restore your session. Please try again."
                 )
+                onFailure()
             }
         }
     }
