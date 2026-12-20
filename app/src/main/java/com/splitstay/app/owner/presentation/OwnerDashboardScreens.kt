@@ -281,9 +281,6 @@ fun OwnerMyPropertiesScreen(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onRetry) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh properties")
-                    }
                     FilledTonalButton(
                         onClick = onAddProperty,
                         colors = ButtonDefaults.filledTonalButtonColors(
