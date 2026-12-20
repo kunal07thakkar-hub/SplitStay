@@ -354,6 +354,12 @@ fun StudentExploreScreen(
                                     onPropertyClick = onPropertyClick,
                                     modifier = Modifier.fillMaxWidth().weight(1f)
                                 )
+                                Text(
+                                    "© OpenStreetMap contributors",
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 val withoutPins = filteredProperties.size - mappedProperties.size
                                 if (withoutPins > 0) {
                                     Text(
