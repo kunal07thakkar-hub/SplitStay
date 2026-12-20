@@ -15,8 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -25,14 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -45,26 +38,8 @@ fun AccountProfileScreen(
     fullName: String,
     email: String,
     propertyName: String = "",
-    onBack: () -> Unit,
-    onSignOut: () -> Unit = {}
+    onBack: () -> Unit
 ) {
-    var showSignOutConfirmation by remember { mutableStateOf(false) }
-    if (showSignOutConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showSignOutConfirmation = false },
-            title = { Text("Sign out?") },
-            text = { Text("You will need to sign in again to access your SplitStay account.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showSignOutConfirmation = false
-                    onSignOut()
-                }) { Text("Sign out") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSignOutConfirmation = false }) { Text("Stay signed in") }
-            }
-        )
-    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -125,16 +100,6 @@ fun AccountProfileScreen(
                         ProfileValue("Property", propertyName)
                     }
                 }
-            }
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = { showSignOutConfirmation = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error
-                )
-            ) {
-                Text("Sign out")
             }
         }
     }
