@@ -9,6 +9,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navigation
 import androidx.navigation.toRoute
 import com.splitstay.app.auth.presentation.AuthViewModel
+import com.splitstay.app.profile.presentation.AccountProfileScreen
 import com.splitstay.app.booking.presentation.BookingViewModel
 import com.splitstay.app.booking.presentation.StudentBedInquiriesScreen
 import com.splitstay.app.booking.presentation.StudentBookingsScreen
@@ -31,6 +32,15 @@ fun NavGraphBuilder.studentNavGraph(
     rentViewModel: RentViewModel
 ) {
     navigation<StudentGraph>(startDestination = StudentHome) {
+        composable<StudentProfile> {
+            val profile by authViewModel.studentProfile.collectAsState()
+            AccountProfileScreen(
+                roleLabel = "Student",
+                fullName = profile?.fullName.orEmpty(),
+                email = authViewModel.currentUserEmail.orEmpty(),
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable<StudentHome> {
             val profile by authViewModel.studentProfile.collectAsState()
             val isLoading by authViewModel.isStudentProfileLoading.collectAsState()
@@ -50,7 +60,7 @@ fun NavGraphBuilder.studentNavGraph(
                 onBookingsClick = { navController.navigate(StudentBookings) },
                 onInquiriesClick = { navController.navigate(StudentBedInquiries) },
                 onRentClick = { navController.navigate(StudentRentManagement) },
-                onProfileClick = {}
+                onProfileClick = { navController.navigate(StudentProfile) }
             )
         }
 
