@@ -58,7 +58,7 @@ import java.time.Instant
 import java.time.LocalDate
 import com.splitstay.app.util.displayDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
+import com.splitstay.app.util.displayDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -569,13 +569,7 @@ private fun StudentBookingCard(
                 booking.tokenPaymentDeadline?.let { deadline ->
                     Text(
                         "Payment deadline: ${
-                            runCatching {
-                                DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a")
-                                    .format(
-                                        deadline.toDate().toInstant()
-                                            .atZone(java.time.ZoneId.systemDefault())
-                                    )
-                            }.getOrDefault("See booking details")
+                            displayDateTime(deadline.toDate())
                         }",
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -944,13 +938,7 @@ private fun PaymentAttemptItem(
             attempt.submittedAt?.let {
                 Text(
                     "Submitted: ${
-                        runCatching {
-                            DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a")
-                                .format(
-                                    it.toDate().toInstant()
-                                        .atZone(java.time.ZoneId.systemDefault())
-                                )
-                        }.getOrDefault("Date unavailable")
+                        displayDateTime(it.toDate())
                     }",
                     style = MaterialTheme.typography.bodySmall
                 )
