@@ -53,7 +53,8 @@ fun StudentDashboardScreen(
     onBookingsClick: () -> Unit = {},
     onInquiriesClick: () -> Unit = {},
     onRentClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {},
+    onBackClick: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val activeBookings = bookings.filter {
@@ -75,6 +76,9 @@ fun StudentDashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (studentName.isBlank()) "Hello, Student" else "Hello, $studentName",
