@@ -86,15 +86,7 @@ fun StudentBedInquiriesScreen(
                 modifier = Modifier.weight(1f)
             )
 
-            IconButton(
-                onClick = { viewModel.refreshStudentBedInquiries() }
-            ) {
-                Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = "Refresh inquiries",
-                    tint = InquiryBlue
-                )
-            }
+
         }
 
         Spacer(modifier = Modifier.height(12.dp))
