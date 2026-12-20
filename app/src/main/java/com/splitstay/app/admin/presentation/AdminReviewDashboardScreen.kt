@@ -13,16 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitstay.app.kyc.data.KycApplication
-
-private val AdminBlue = Color(0xFF2878B8)
-private val AdminBackground = Color(0xFFF8FAFC)
-private val AdminText = Color(0xFF334155)
-private val AdminSecondary = Color(0xFF64748B)
 
 @Composable
 fun AdminReviewDashboardScreen(
@@ -38,7 +32,7 @@ fun AdminReviewDashboardScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AdminBackground)
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
@@ -49,12 +43,12 @@ fun AdminReviewDashboardScreen(
             Icon(
                 Icons.Outlined.AdminPanelSettings,
                 contentDescription = null,
-                tint = AdminBlue,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(34.dp)
             )
             Column {
-                Text("Owner KYC Review", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = AdminText)
-                Text("Live applications from Firestore", fontSize = 13.sp, color = AdminSecondary)
+                Text("Owner KYC Review", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text("Live applications from Firestore", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -62,7 +56,7 @@ fun AdminReviewDashboardScreen(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(Modifier.padding(18.dp)) {
                 Text("Pending applications", color = AdminSecondary, fontSize = 13.sp)
@@ -72,7 +66,7 @@ fun AdminReviewDashboardScreen(
 
         if (errorMessage != null) {
             Spacer(Modifier.height(16.dp))
-            Text(errorMessage, color = Color(0xFFB91C1C), fontSize = 13.sp)
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             Text(
                 "Admin access requires an administrator profile provisioned by the project owner.",
                 color = AdminSecondary,
@@ -110,9 +104,9 @@ fun AdminReviewDashboardScreen(
                         Detail("Property photos", "${item.propertyPhotoCount} selected on owner's device")
 
                         Spacer(Modifier.height(12.dp))
-                        Surface(color = Color(0xFFFFF7ED), shape = RoundedCornerShape(10.dp)) {
+                        Surface(containerColor = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(10.dp)) {
                             Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Outlined.Description, contentDescription = null, tint = Color(0xFFB45309))
+                                Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                                 Text(
                                     "Files are not uploaded. This screen contains application metadata only; verify documents separately before approving.",
                                     color = AdminText,
