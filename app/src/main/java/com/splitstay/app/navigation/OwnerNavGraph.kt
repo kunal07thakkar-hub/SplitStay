@@ -70,7 +70,8 @@ fun NavGraphBuilder.ownerNavGraph(
                 onPrivacyPolicy = {},
                 onTerms = {},
                 onLogout = onLogout,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onRefresh = { authViewModel.loadOwnerProfile(); bookingViewModel.observeOwnerUpiProfile() }
             )
         }
         composable<OwnerHome> {
