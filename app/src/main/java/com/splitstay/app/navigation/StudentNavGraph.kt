@@ -146,13 +146,23 @@ fun NavGraphBuilder.studentNavGraph(
             val isLoading by propertyViewModel.isStudentLoading.collectAsState()
             val errorMessage by propertyViewModel.studentErrorMessage.collectAsState()
             val selectedProperty = properties.firstOrNull { it.id == route.propertyId }
+            val rooms by roomBedViewModel.studentRooms.collectAsState()
+            val isRoomsLoading by roomBedViewModel.isStudentLoading.collectAsState()
+            LaunchedEffect(route.propertyId) {
+                roomBedViewModel.observeStudentRooms(route.propertyId)
+            }
 
             StudentPropertyDetailsScreen(
                 property = selectedProperty,
+                rooms = rooms,
+                isRoomsLoading = isRoomsLoading,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
                 onBack = { navController.popBackStack() },
-                onRetry = { propertyViewModel.retryStudentLoading() },
+                onRetry = {
+                    propertyViewModel.retryStudentLoading()
+                    roomBedViewModel.refreshStudentRooms(route.propertyId)
+                },
                 onViewRooms = { navController.navigate(StudentRooms(route.propertyId)) }
             )
         }
