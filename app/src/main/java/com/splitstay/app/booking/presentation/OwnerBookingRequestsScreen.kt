@@ -54,6 +54,7 @@ import com.splitstay.app.booking.data.TokenPaymentAttemptStatus
 import com.splitstay.app.booking.data.TokenPaymentStatus
 import java.time.LocalDate
 import com.splitstay.app.util.displayDate
+import com.splitstay.app.util.displayDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -542,7 +543,7 @@ private fun OwnerPaymentVerificationCard(
             Text("Payment status: ${booking.tokenPaymentStatus}")
             Text(
                 "Payment deadline: " +
-                        (booking.tokenPaymentDeadline?.toDate()?.toString()
+                        (booking.tokenPaymentDeadline?.toDate()?.let(::displayDateTime)
                             ?: "Not available")
             )
 
@@ -624,7 +625,7 @@ private fun PaymentAttemptCard(
             Text("Amount: ₹${attempt.amount.toInt()}")
             Text(
                 "Submitted: " +
-                        (attempt.submittedAt?.toDate()?.toString()
+                        (attempt.submittedAt?.toDate()?.let(::displayDateTime)
                             ?: "Not available")
             )
 
