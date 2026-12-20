@@ -120,7 +120,7 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
                     launchSingleTop = true
                 }
             }
-            AuthUiState.EmailVerificationRequired -> {
+            AuthUiState.EmailVerificationRequired, AuthUiState.EmailVerified -> {
                 finishRestore()
                 navController.navigate(EmailVerification) {
                     popUpTo<Splash> { inclusive = true }
