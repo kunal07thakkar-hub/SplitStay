@@ -1262,14 +1262,15 @@ function validBedRelease(propertyId, roomId, bedId) {
         && request.resource.data.role == resource.data.role
         && request.resource.data.accountStatus == resource.data.accountStatus
         && request.resource.data.email == resource.data.email
+        && request.resource.data.phoneNumber == resource.data.phoneNumber
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.propertyName == resource.data.propertyName
         && request.resource.data.fullName is string
         && request.resource.data.fullName.size() >= 2
         && request.resource.data.fullName.size() <= 100
-        && request.resource.data.phoneNumber is string
-        && request.resource.data.phoneNumber.matches('^\\+[1-9][0-9]{7,14}
-
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["fullName", "updatedAt"])
+        && request.resource.data.updatedAt == request.time
+      );
       allow delete: if false;
 
       // A user may register only their own FCM installation. Trusted
