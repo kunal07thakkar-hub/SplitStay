@@ -86,19 +86,41 @@ fun NavGraphBuilder.ownerNavGraph(
             val isProfileLoading by authViewModel.isOwnerProfileLoading.collectAsState()
             val profileError by authViewModel.ownerProfileError.collectAsState()
             val properties by propertyViewModel.properties.collectAsState()
+            val bookingState by bookingViewModel.uiState.collectAsState()
+            val rentState by rentViewModel.uiState.collectAsState()
+            val bedCounts by roomBedViewModel.ownerDashboardBedCounts.collectAsState()
 
             LaunchedEffect(Unit) {
                 authViewModel.loadOwnerProfile()
                 propertyViewModel.observeProperties()
+                bookingViewModel.observeOwnerBookings()
+                rentViewModel.observeOwnerCycles()
+            }
+            LaunchedEffect(properties.map { it.id }) {
+                roomBedViewModel.loadOwnerDashboardBedCounts(properties.map { it.id })
             }
 
             OwnerDashboardScreen(
                 ownerName = profile?.fullName ?: "Property Owner",
                 propertyName = profile?.propertyName.orEmpty(),
                 propertyCount = properties.size,
-                isLoading = isProfileLoading,
-                errorMessage = profileError,
-                onRetry = { authViewModel.loadOwnerProfile() },
+                occupiedBedCount = bedCounts.occupied,
+                availableBedCount = bedCounts.available,
+                newRequestCount = bookingState.bookings.count {
+                    it.status == "PENDING" && it.ownerDecisionStatus == "PENDING"
+                },
+                totalEarnings = rentState.cycles.sumOf {
+                    it.amountPaid + it.tokenCreditApplied
+                },
+                isLoading = isProfileLoading || bedCounts.isLoading,
+                errorMessage = profileError ?: bedCounts.error,
+                onRetry = {
+                    authViewModel.loadOwnerProfile()
+                    propertyViewModel.retryLoading()
+                    bookingViewModel.observeOwnerBookings()
+                    rentViewModel.observeOwnerCycles()
+                    roomBedViewModel.loadOwnerDashboardBedCounts(properties.map { it.id })
+                },
                 onPropertiesClick = { navController.navigate(OwnerProperties) },
                 onBookingsClick = { navController.navigate(OwnerBookingRequests) },
                 onBedsClick = { navController.navigate(OwnerRoomBedManagement) },
