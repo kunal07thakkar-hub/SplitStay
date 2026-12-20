@@ -292,14 +292,14 @@ class AuthViewModel(
         _ownerProfileError.value = null
     }
 
-    fun updatePersonalDetails(fullName: String, phoneNumber: String) {
+    fun updatePersonalDetails(fullName: String) {
         if (_isProfileUpdating.value) return
         viewModelScope.launch {
             _isProfileUpdating.value = true
             _profileUpdateMessage.value = null
             _profileUpdateError.value = null
             try {
-                val updated = userRepository.updatePersonalDetails(fullName, phoneNumber)
+                val updated = userRepository.updatePersonalDetails(fullName)
                 if (updated.role == "STUDENT") _studentProfile.value = updated
                 if (updated.role == "OWNER") _ownerProfile.value = updated
                 repository.currentUser?.updateProfile(
