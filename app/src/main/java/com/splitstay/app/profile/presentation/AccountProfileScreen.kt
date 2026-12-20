@@ -55,6 +55,13 @@ fun AccountProfileScreen(
     phoneNumber: String,
     accountStatus: String,
     propertyName: String = "",
+    ownerUpiId: String = "",
+    ownerPayeeName: String = "",
+    ownerQrImageUrl: String = "",
+    isLoadingOwnerUpi: Boolean = false,
+    isSavingOwnerUpi: Boolean = false,
+    ownerUpiError: String? = null,
+    onSaveOwnerUpi: (String, String, String) -> Unit = { _, _, _ -> },
     isSaving: Boolean = false,
     message: String? = null,
     errorMessage: String? = null,
@@ -153,6 +160,19 @@ fun AccountProfileScreen(
             if (!errorMessage.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            if (roleLabel == "Property Owner") {
+                Spacer(Modifier.height(18.dp))
+                OwnerPaymentProfileCard(
+                    upiId = ownerUpiId,
+                    payeeName = ownerPayeeName,
+                    qrImageUrl = ownerQrImageUrl,
+                    isLoading = isLoadingOwnerUpi,
+                    isSaving = isSavingOwnerUpi,
+                    error = ownerUpiError,
+                    onSave = onSaveOwnerUpi
+                )
             }
 
             Spacer(Modifier.height(18.dp))
@@ -270,6 +290,76 @@ fun AccountProfileScreen(
                 TextButton(onClick = { infoDialog = null }) { Text("Close") }
             }
         )
+    }
+}
+
+
+@Composable
+private fun OwnerPaymentProfileCard(
+    upiId: String,
+    payeeName: String,
+    qrImageUrl: String,
+    isLoading: Boolean,
+    isSaving: Boolean,
+    error: String?,
+    onSave: (String, String, String) -> Unit
+) {
+    var editedUpiId by remember(upiId) { mutableStateOf(upiId) }
+    var editedPayeeName by remember(payeeName) { mutableStateOf(payeeName) }
+    var editedQrUrl by remember(qrImageUrl) { mutableStateOf(qrImageUrl) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("UPI payment details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Students use these details to pay the booking token. Verify every payment in your bank or UPI app.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (upiId.isNotBlank()) {
+                Text("Current UPI ID: $upiId", style = MaterialTheme.typography.bodyMedium)
+                Text("Payee: ${payeeName.ifBlank { "Not provided" }}", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text("No UPI details saved yet.", color = MaterialTheme.colorScheme.error)
+            }
+            OutlinedTextField(
+                value = editedUpiId,
+                onValueChange = { editedUpiId = it },
+                label = { Text("UPI ID") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = editedPayeeName,
+                onValueChange = { editedPayeeName = it },
+                label = { Text("Payee name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = editedQrUrl,
+                onValueChange = { editedQrUrl = it },
+                label = { Text("QR image URL (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (isLoading) CircularProgressIndicator()
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(
+                onClick = { onSave(editedUpiId.trim(), editedPayeeName.trim(), editedQrUrl.trim()) },
+                enabled = !isSaving && editedUpiId.isNotBlank() && editedPayeeName.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (isSaving) "Saving…" else "Save payment details")
+            }
+        }
     }
 }
 

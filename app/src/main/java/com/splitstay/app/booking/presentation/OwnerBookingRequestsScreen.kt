@@ -70,7 +70,6 @@ fun OwnerBookingRequestsScreen(
     LaunchedEffect(Unit) {
         viewModel.observeOwnerBookings()
         viewModel.observeOwnerBedInquiries()
-        viewModel.observeOwnerUpiProfile()
     }
 
     val newBookingRequests = state.bookings.filter {
@@ -123,9 +122,7 @@ fun OwnerBookingRequestsScreen(
                                         booking.extensionRequestStatus == ExtensionRequestStatus.PENDING.name)))
     }
 
-    val isRefreshing = state.isLoading ||
-            state.isLoadingOwnerInquiries ||
-            state.isLoadingOwnerUpiProfile
+    val isRefreshing = state.isLoading || state.isLoadingOwnerInquiries
 
     Scaffold(
         topBar = {
@@ -147,7 +144,6 @@ fun OwnerBookingRequestsScreen(
             onRefresh = {
                 viewModel.observeOwnerBookings()
                 viewModel.observeOwnerBedInquiries()
-                viewModel.observeOwnerUpiProfile()
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -233,23 +229,7 @@ fun OwnerBookingRequestsScreen(
                         }
                     }
     
-                    item {
-                        OwnerUpiProfileCard(
-                            upiId = state.ownerUpiProfile?.upiId.orEmpty(),
-                            payeeName = state.ownerUpiProfile?.payeeName.orEmpty(),
-                            qrImageUrl = state.ownerUpiProfile?.qrImageUrl.orEmpty(),
-                            isLoading = state.isLoadingOwnerUpiProfile,
-                            isSubmitting = state.isSubmitting,
-                            error = state.ownerUpiProfileError,
-                            onSave = { upiId, payeeName, qrUrl ->
-                                viewModel.saveOwnerUpiProfile(
-                                    upiId = upiId,
-                                    payeeName = payeeName,
-                                    qrImageUrl = qrUrl.ifBlank { null }
-                                )
-                            }
-                        )
-                    }
+
     
                     if (state.isLoading && state.bookings.isEmpty()) {
                         item {
