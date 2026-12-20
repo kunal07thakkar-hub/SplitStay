@@ -172,8 +172,11 @@ fun NavGraphBuilder.ownerNavGraph(
         }
 
         composable<OwnerRentManagement> {
+            val bookingState by bookingViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { bookingViewModel.observeOwnerBookings() }
             OwnerRentManagementScreen(
                 viewModel = rentViewModel,
+                bookings = bookingState.bookings,
                 onBack = { navController.popBackStack() }
             )
         }
