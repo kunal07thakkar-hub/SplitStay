@@ -206,10 +206,17 @@ fun OwnerBookingRequestsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             bookingFilters.forEach { filter ->
+                                val count = if (filter == "All") {
+                                    state.bookings.size
+                                } else {
+                                    state.bookings.count {
+                                        it.status.equals(filter, ignoreCase = true)
+                                    }
+                                }
                                 FilterChip(
                                     selected = selectedBookingFilter == filter,
                                     onClick = { selectedBookingFilter = filter },
-                                    label = { Text(filter) }
+                                    label = { Text("$filter ($count)") }
                                 )
                             }
                         }
