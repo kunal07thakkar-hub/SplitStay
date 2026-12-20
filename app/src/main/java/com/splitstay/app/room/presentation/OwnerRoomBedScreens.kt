@@ -48,6 +48,7 @@ import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.booking.data.BookingStatus
 import com.splitstay.app.booking.data.ExtensionRequestStatus
 import com.splitstay.app.booking.data.MoveOutRequestStatus
+import com.splitstay.app.booking.data.TokenPaymentStatus
 import com.splitstay.app.booking.presentation.BookingViewModel
 import com.splitstay.app.property.data.PropertyListing
 import com.splitstay.app.room.data.Bed
