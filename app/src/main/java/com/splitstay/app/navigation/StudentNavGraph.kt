@@ -3,6 +3,9 @@ package com.splitstay.app.navigation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -61,7 +64,10 @@ fun NavGraphBuilder.studentNavGraph(
             )
         }
         composable<StudentHome> {
-            DashboardExitHandler()
+            var requestDashboardExit by remember { mutableStateOf<(() -> Unit)?>(null) }
+            DashboardExitHandler(
+                onExitRequestAvailable = { request -> requestDashboardExit = request }
+            )
             val profile by authViewModel.studentProfile.collectAsState()
             val isLoading by authViewModel.isStudentProfileLoading.collectAsState()
             val errorMessage by authViewModel.studentProfileError.collectAsState()
@@ -89,6 +95,7 @@ fun NavGraphBuilder.studentNavGraph(
                 onInquiriesClick = { navController.navigate(StudentBedInquiries) },
                 onRentClick = { navController.navigate(StudentRentManagement) },
                 onProfileClick = { navController.navigate(StudentProfile) },
+                onBackClick = { requestDashboardExit?.invoke() },
             )
         }
 
