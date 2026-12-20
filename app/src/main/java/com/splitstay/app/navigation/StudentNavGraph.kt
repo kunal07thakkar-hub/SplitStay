@@ -47,6 +47,7 @@ fun NavGraphBuilder.studentNavGraph(
             val errorMessage by authViewModel.studentProfileError.collectAsState()
             val properties by propertyViewModel.studentProperties.collectAsState()
             val isPropertiesLoading by propertyViewModel.isStudentLoading.collectAsState()
+            val propertyError by propertyViewModel.studentErrorMessage.collectAsState()
 
             LaunchedEffect(Unit) {
                 authViewModel.loadStudentProfile()
@@ -58,8 +59,8 @@ fun NavGraphBuilder.studentNavGraph(
                 studentName = profile?.fullName ?: "Student",
                 isLoading = isLoading || isPropertiesLoading,
                 properties = properties,
-                errorMessage = errorMessage,
-                onRetry = { authViewModel.loadStudentProfile() },
+                errorMessage = errorMessage ?: propertyError,
+                onRetry = { authViewModel.loadStudentProfile(); propertyViewModel.retryStudentLoading() },
                 onSearchClick = { navController.navigate(StudentExplore) },
                 onBookingsClick = { navController.navigate(StudentBookings) },
                 onPropertyClick = { propertyId -> navController.navigate(StudentPropertyDetails(propertyId)) },
