@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -17,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +57,8 @@ fun OwnerBookingRequestsScreen(
     onOpenChat: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    var selectedBookingFilter by remember { mutableStateOf("All") }
+    val bookingFilters = listOf("All", "Pending", "Approved", "Rejected", "Cancelled", "Completed")
 
     // Only one payment-attempt listener is active in the ViewModel.
     // Keep only one payment card expanded at a time.
@@ -68,29 +73,36 @@ fun OwnerBookingRequestsScreen(
     }
 
     val newBookingRequests = state.bookings.filter {
-        it.status == BookingStatus.PENDING.name &&
+        (selectedBookingFilter == "All" || selectedBookingFilter == "Pending") &&
+                it.status == BookingStatus.PENDING.name &&
                 it.ownerDecisionStatus == "PENDING"
     }
 
     val awaitingPaymentBookings = state.bookings.filter {
-        it.status == BookingStatus.PENDING.name &&
+        (selectedBookingFilter == "All" || selectedBookingFilter == "Pending") &&
+                it.status == BookingStatus.PENDING.name &&
                 it.ownerDecisionStatus == "APPROVED" &&
                 it.tokenPaymentStatus == TokenPaymentStatus.PENDING.name
     }
 
     val pendingMoveOutBookings = state.bookings.filter {
-        it.status == BookingStatus.APPROVED.name &&
+        (selectedBookingFilter == "All" || selectedBookingFilter == "Pending" || selectedBookingFilter == "Approved") &&
+                it.status == BookingStatus.APPROVED.name &&
                 it.moveOutRequestStatus == MoveOutRequestStatus.PENDING.name
     }
 
     val pendingExtensionBookings = state.bookings.filter {
-        it.status == BookingStatus.APPROVED.name &&
+        (selectedBookingFilter == "All" || selectedBookingFilter == "Pending" || selectedBookingFilter == "Approved") &&
+                it.status == BookingStatus.APPROVED.name &&
                 it.moveOutRequestStatus == MoveOutRequestStatus.APPROVED.name &&
                 it.extensionRequestStatus == ExtensionRequestStatus.PENDING.name
     }
 
     val otherBookings = state.bookings.filter { booking ->
-        booking !in newBookingRequests &&
+        val matchesFilter = selectedBookingFilter == "All" ||
+                booking.status.equals(selectedBookingFilter, ignoreCase = true)
+        matchesFilter &&
+                booking !in newBookingRequests &&
                 booking !in awaitingPaymentBookings &&
                 !(booking.status == BookingStatus.APPROVED.name &&
                         booking.moveOutRequestStatus == MoveOutRequestStatus.PENDING.name) &&
@@ -170,6 +182,28 @@ fun OwnerBookingRequestsScreen(
                 }
 
                 // OWNER UPI PROFILE
+
+                item {
+                    Text(
+                        "Booking status",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        bookingFilters.forEach { filter ->
+                            FilterChip(
+                                selected = selectedBookingFilter == filter,
+                                onClick = { selectedBookingFilter = filter },
+                                label = { Text(filter) }
+                            )
+                        }
+                    }
+                }
 
                 item {
                     OwnerUpiProfileCard(
