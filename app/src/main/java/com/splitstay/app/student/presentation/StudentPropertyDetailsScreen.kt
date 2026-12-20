@@ -67,11 +67,7 @@ fun StudentPropertyDetailsScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = onRetry) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh property details")
-                    }
-                }
+                actions = {}
             )
         }
     ) { padding ->
