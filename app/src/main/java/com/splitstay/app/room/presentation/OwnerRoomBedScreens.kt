@@ -67,6 +67,7 @@ fun OwnerRoomBedManagementScreen(
     bookingViewModel: BookingViewModel,
     onBack: () -> Unit,
     onRefreshProperties: () -> Unit = {},
+    onOpenBookingRequests: () -> Unit = {},
     onOpenChat: (String) -> Unit
 ) {
     var selectedProperty by remember { mutableStateOf<PropertyListing?>(null) }
@@ -526,129 +527,57 @@ fun OwnerRoomBedManagementScreen(
 
                         Text(
                             "${selectedProperty?.propertyName} • Room ${room.roomNumber} • Bed ${bed.bedNumber}",
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Text(
-                            "Booking Requests Awaiting Your Decision",
-                            style = MaterialTheme.typography.titleMedium
+                            "Booking activity",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                         )
 
-                        Text(
-                            "Approve or reject these requests. Approval keeps the bed locked while the student completes token payment.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        if (bookingState.isLoading && bookingsForSelectedBed.isEmpty()) {
+                            CircularProgressIndicator()
+                        }
+                        bookingState.error?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error)
+                        }
 
-                        when {
-                            bookingState.isLoading && bookingsForSelectedBed.isEmpty() -> {
-                                CircularProgressIndicator()
-                            }
-
-                            bookingState.error != null && bookingsForSelectedBed.isEmpty() -> {
-                                Text(
-                                    bookingState.error.orEmpty(),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-
-                            pendingBookingRequests.isEmpty() -> {
-                                Text("No booking requests are awaiting your decision.")
-                            }
-
-                            else -> {
-                                pendingBookingRequests.forEach { booking ->
-                                    BedBookingRequestCard(
-                                        booking = booking,
-                                        isSubmitting = bookingState.isSubmitting,
-                                        onApprove = {
-                                            bookingViewModel.approveBooking(booking.id)
-                                        },
-                                        onReject = {
-                                            bookingViewModel.rejectBooking(booking.id)
-                                        }
-                                    )
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("New move-in requests")
+                                    Text(pendingBookingRequests.size.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Token payments to verify")
+                                    Text(awaitingTokenPaymentBookings.size.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Student inquiries")
+                                    Text(bookingState.bedInquiries.size.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Previous booking records")
+                                    Text(bookingHistory.size.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                 }
                             }
                         }
 
-                        if (awaitingTokenPaymentBookings.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                "Approved — Awaiting Token Payment",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            Text(
-                                "You have approved these bookings. The bed remains locked until the student's payment is verified.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-
-                            awaitingTokenPaymentBookings.forEach { booking ->
-                                AwaitingTokenPaymentCard(booking)
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
                         Text(
-                            "New Student Inquiries",
-                            style = MaterialTheme.typography.titleMedium
+                            "Handle requests and payment verification in the dedicated Booking Requests workspace.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-
-                        Text(
-                            "Inquiries are separate from booking requests. They do not reserve or lock the bed.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-
-                        when {
-                            bookingState.isLoadingInquiries -> {
-                                CircularProgressIndicator()
-                            }
-
-                            bookingState.inquiryError != null -> {
-                                Text(
-                                    bookingState.inquiryError.orEmpty(),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-
-                            bookingState.bedInquiries.isEmpty() -> {
-                                Text("No student inquiries for this bed yet.")
-                            }
-
-                            else -> {
-                                bookingState.bedInquiries.forEach { inquiry ->
-                                    BedInquiryCard(
-                                        inquiry = inquiry,
-                                        isSubmitting = bookingState.isSubmitting,
-                                        onOpenChat = {
-                                            onOpenChat(inquiry.id)
-                                        },
-                                        onUpdate = { status, reply ->
-                                            bookingViewModel.updateBedInquiry(
-                                                inquiryId = inquiry.id,
-                                                status = status,
-                                                ownerReply = reply
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        if (bookingHistory.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                "Previous Booking Records",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            bookingHistory.forEach { booking ->
-                                BookingHistoryCard(booking)
-                            }
+                        Button(
+                            onClick = onOpenBookingRequests,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open Booking Requests")
                         }
                     }
 
