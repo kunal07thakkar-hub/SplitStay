@@ -41,6 +41,7 @@ fun NavGraphBuilder.studentNavGraph(
         composable<StudentProfile> {
             val profile by authViewModel.studentProfile.collectAsState()
             val isSaving by authViewModel.isProfileUpdating.collectAsState()
+            val isProfileLoading by authViewModel.isStudentProfileLoading.collectAsState()
             val updateMessage by authViewModel.profileUpdateMessage.collectAsState()
             val updateError by authViewModel.profileUpdateError.collectAsState()
             AccountProfileScreen(
@@ -49,6 +50,7 @@ fun NavGraphBuilder.studentNavGraph(
                 email = authViewModel.currentUserEmail.orEmpty(),
                 phoneNumber = profile?.phoneNumber.orEmpty(),
                 accountStatus = profile?.accountStatus.orEmpty(),
+                isRefreshing = isProfileLoading,
                 isSaving = isSaving,
                 message = updateMessage,
                 errorMessage = updateError,
