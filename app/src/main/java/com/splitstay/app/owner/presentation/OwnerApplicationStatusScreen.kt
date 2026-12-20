@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,7 +20,8 @@ import com.splitstay.app.kyc.data.KycApplication
 fun OwnerApplicationStatusScreen(
     application: KycApplication,
     isLoading: Boolean,
-    errorMessage: String?
+    errorMessage: String?,
+    onRefresh: () -> Unit = {}
 ) {
     val status = application.status
     val approved = status == "APPROVED"
@@ -42,6 +44,11 @@ fun OwnerApplicationStatusScreen(
         else -> "Your application has not been submitted yet."
     }
 
+    PullToRefreshBox(
+        isRefreshing = isLoading,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -95,12 +102,6 @@ fun OwnerApplicationStatusScreen(
             Text(errorMessage, color = Color(0xFFB91C1C), fontSize = 13.sp)
         }
 
-        Spacer(Modifier.weight(1f))
-        Text(
-            "Application status is synchronized with your Firebase account. Uploaded identity documents are not part of this workflow.",
-            color = Color(0xFF64748B),
-            fontSize = 12.sp,
-            lineHeight = 18.sp
-        )
+    }
     }
 }
