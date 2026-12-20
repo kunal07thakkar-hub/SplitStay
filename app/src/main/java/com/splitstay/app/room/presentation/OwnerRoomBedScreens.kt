@@ -934,7 +934,7 @@ private fun CurrentOccupantRequestCard(
             }
 
             if (booking.bedAvailableFrom.isNotBlank()) {
-                Text("Bed available from: ${booking.bedAvailableFrom}")
+                Text("Bed available from: ${displayDate(booking.bedAvailableFrom)}")
             }
 
             if (booking.actualVacatedDate.isNotBlank()) {
