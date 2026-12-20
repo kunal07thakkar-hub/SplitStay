@@ -46,7 +46,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import java.text.SimpleDateFormat
+import com.splitstay.app.util.displayDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -477,10 +477,7 @@ private fun ChatMessageBubble(
 
                 if (timestamp != null) {
                     Text(
-                        text = SimpleDateFormat(
-                            "dd MMM, hh:mm a",
-                            locale,
-                        ).format(timestamp),
+                        text = displayDateTime(timestamp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
