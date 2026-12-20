@@ -306,11 +306,7 @@ fun StudentBookingsScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.observeStudentBookings() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh bookings")
-                    }
-                }
+                actions = {}
             )
         }
     ) { paddingValues ->
