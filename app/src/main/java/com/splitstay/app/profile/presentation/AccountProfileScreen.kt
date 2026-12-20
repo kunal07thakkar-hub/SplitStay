@@ -188,12 +188,12 @@ fun AccountProfileScreen(
             ) {
                 Column(modifier = Modifier.padding(vertical = 6.dp)) {
                     Text("Account & support", modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    ProfileAction("Reset password", "Receive a secure password-reset email", onClick = { showPasswordConfirmation = true })
-                    ProfileAction("Contact admin", "Get help with your SplitStay account", onClick = onContactAdmin)
+                    ProfileAction("Reset password", "Send a reset link to your email", onClick = { showPasswordConfirmation = true })
+                    ProfileAction("Contact admin", "Contact SplitStay support", onClick = onContactAdmin)
                     Divider()
-                    ProfileAction("About us", "Learn about SplitStay", onClick = { infoDialog = "about" })
-                    ProfileAction("Privacy policy", "How account information is handled", onClick = { infoDialog = "privacy" })
-                    ProfileAction("Terms and conditions", "Read the terms for using SplitStay", onClick = { infoDialog = "terms" })
+                    ProfileAction("About us", "About SplitStay", onClick = { infoDialog = "about" })
+                    ProfileAction("Privacy policy", "Your account and data", onClick = { infoDialog = "privacy" })
+                    ProfileAction("Terms and conditions", "Rules for using SplitStay", onClick = { infoDialog = "terms" })
                 }
             }
 
