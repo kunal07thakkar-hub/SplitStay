@@ -1304,14 +1304,20 @@ function validBedRelease(propertyId, roomId, bedId) {
         && request.resource.data.keys().hasOnly([
           "ownerUid", "propertyName", "propertyType",
           "genderPreference", "address", "city", "pincode",
-          "description", "monthlyRent", "coverImageUrl", "amenities", "createdAt"
+          "description", "monthlyRent", "coverImageUrl", "amenities", "latitude", "longitude", "createdAt"
         ])
         && (!request.resource.data.keys().hasAny(["coverImageUrl"])
           || request.resource.data.coverImageUrl == ""
           || request.resource.data.coverImageUrl.matches("^https://.*"))
         && (!request.resource.data.keys().hasAny(["amenities"])
           || (request.resource.data.amenities is list
-            && request.resource.data.amenities.size() <= 12));
+            && request.resource.data.amenities.size() <= 12))
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180;
 
       // Only the approved owner may edit their own property. Ownership
       // and creation metadata are immutable; deletion remains disabled.
@@ -1322,7 +1328,7 @@ function validBedRelease(propertyId, roomId, bedId) {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "propertyName", "propertyType", "genderPreference", "address",
           "city", "pincode", "description", "monthlyRent",
-          "coverImageUrl", "amenities"
+          "coverImageUrl", "amenities", "latitude", "longitude"
         ])
         && (!request.resource.data.keys().hasAny(["coverImageUrl"])
           || request.resource.data.coverImageUrl == ""
@@ -1330,6 +1336,12 @@ function validBedRelease(propertyId, roomId, bedId) {
         && (!request.resource.data.keys().hasAny(["amenities"])
           || (request.resource.data.amenities is list
             && request.resource.data.amenities.size() <= 12))
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
         && request.resource.data.propertyName is string
         && request.resource.data.propertyName.size() > 0
         && request.resource.data.propertyType is string
