@@ -38,12 +38,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitstay.app.ui.theme.BrandIndigoDark
+import com.splitstay.app.ui.theme.AppBackground
+import com.splitstay.app.ui.theme.SlateText
+import com.splitstay.app.ui.theme.SecondaryText
 import com.splitstay.app.booking.data.BedInquiry
 
-private val InquiryBlue = Color(0xFF2878B8)
-private val InquiryBackground = Color(0xFFF8FAFC)
-private val InquiryText = Color(0xFF334155)
-private val InquirySecondary = Color(0xFF64748B)
+private val InquiryBlue = BrandIndigoDark
+private val InquiryBackground = AppBackground
+private val InquiryText = SlateText
+private val InquirySecondary = SecondaryText
 
 @Composable
 fun StudentBedInquiriesScreen(
