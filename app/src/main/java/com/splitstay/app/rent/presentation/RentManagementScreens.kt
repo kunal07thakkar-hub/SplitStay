@@ -14,7 +14,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -75,7 +80,14 @@ fun StudentRentManagementScreen(
             TopAppBar(
                 title = { Text("My Rent") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.observeStudentCycles() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh rent")
+                    }
                 }
             )
         }
@@ -336,7 +348,17 @@ fun OwnerRentManagementScreen(
             TopAppBar(
                 title = { Text("Rent Management") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        viewModel.observeOwnerCycles()
+                        viewModel.generateMissingCycles()
+                    }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh rent")
+                    }
                 }
             )
         }
