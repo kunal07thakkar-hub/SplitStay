@@ -112,6 +112,17 @@ fun OwnerBookingRequestsScreen(
                         booking.extensionRequestStatus == ExtensionRequestStatus.PENDING.name)
     }
 
+    val pendingActionCount = state.bookings.count { booking ->
+        (booking.status == BookingStatus.PENDING.name &&
+                (booking.ownerDecisionStatus == "PENDING" ||
+                        (booking.ownerDecisionStatus == "APPROVED" &&
+                                booking.tokenPaymentStatus == TokenPaymentStatus.PENDING.name))) ||
+                (booking.status == BookingStatus.APPROVED.name &&
+                        (booking.moveOutRequestStatus == MoveOutRequestStatus.PENDING.name ||
+                                (booking.moveOutRequestStatus == MoveOutRequestStatus.APPROVED.name &&
+                                        booking.extensionRequestStatus == ExtensionRequestStatus.PENDING.name)))
+    }
+
     val isRefreshing = state.isLoading ||
             state.isLoadingOwnerInquiries ||
             state.isLoadingOwnerUpiProfile
@@ -206,10 +217,10 @@ fun OwnerBookingRequestsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             bookingFilters.forEach { filter ->
-                                val count = if (filter == "All") {
-                                    state.bookings.size
-                                } else {
-                                    state.bookings.count {
+                                val count = when (filter) {
+                                    "All" -> state.bookings.size
+                                    "Pending" -> pendingActionCount
+                                    else -> state.bookings.count {
                                         it.status.equals(filter, ignoreCase = true)
                                     }
                                 }
