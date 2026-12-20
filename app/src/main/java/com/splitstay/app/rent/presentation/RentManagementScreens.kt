@@ -391,24 +391,41 @@ private fun OwnerRentCycleCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(cycle.studentName.ifBlank { "Student" }, fontWeight = FontWeight.Bold)
-            Text("${cycle.propertyName} • ${cycle.month}", style = MaterialTheme.typography.titleMedium)
-            Text("Booking: ${cycle.bookingId}", style = MaterialTheme.typography.bodySmall)
-            Text("Occupied: ${cycle.periodStart} to ${cycle.periodEnd}")
-            Text("Rent due: ${rupees(cycle.amountDue)}")
-            if (cycle.tokenCreditApplied > 0.009) {
-                Text("Token adjusted: ${rupees(cycle.tokenCreditApplied)}", color = MaterialTheme.colorScheme.primary)
+            Text("${cycle.propertyName} • ${cycle.month}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Outstanding", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(rupees(cycle.balance), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    cycle.displayStatus(),
+                    fontWeight = FontWeight.Bold,
+                    color = when (cycle.displayStatus()) {
+                        "PAID" -> MaterialTheme.colorScheme.primary
+                        "OVERDUE" -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.tertiary
+                    }
+                )
             }
-            Text("Rent payments verified: ${rupees(cycle.amountPaid)}")
-            Text("Balance: ${rupees(cycle.balance)}", fontWeight = FontWeight.SemiBold)
-            if (cycle.creditAmount > 0.009) {
-                Text("Credit / overpayment: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
-            }
-            Text("Due ${cycle.dueDate} • Grace through ${cycle.graceEndDate}")
-            Text("Status: ${cycle.displayStatus()}", fontWeight = FontWeight.Bold)
             OutlinedButton(onClick = onExpand, modifier = Modifier.fillMaxWidth()) {
-                Text(if (expanded) "Hide submissions" else "Review payment submissions")
+                Text(if (expanded) "Hide details" else "View rent and payment details")
             }
             if (expanded) {
+                Text("Booking: ${cycle.bookingId}", style = MaterialTheme.typography.bodySmall)
+                Text("Occupied: ${cycle.periodStart} to ${cycle.periodEnd}")
+                Text("Rent due: ${rupees(cycle.amountDue)}")
+                if (cycle.tokenCreditApplied > 0.009) {
+                    Text("Booking token adjusted: ${rupees(cycle.tokenCreditApplied)}", color = MaterialTheme.colorScheme.primary)
+                }
+                Text("Rent payments verified: ${rupees(cycle.amountPaid)}")
+                if (cycle.creditAmount > 0.009) {
+                    Text("Credit / overpayment: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
+                }
+                Text("Due ${cycle.dueDate} • Grace through ${cycle.graceEndDate}")
                 if (attempts.isEmpty()) {
                     Text("No rent payment submissions for this cycle.")
                 }
