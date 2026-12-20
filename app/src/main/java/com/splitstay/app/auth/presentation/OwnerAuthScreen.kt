@@ -10,17 +10,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val OwnerBlue = Color(0xFF273469)
-private val OwnerPurple = Color(0xFF273469)
-private val OwnerBackground = Color(0xFFF7F6F2)
-private val OwnerText = Color(0xFF30364A)
 
 @Composable
 fun OwnerAuthScreen(
@@ -47,7 +41,7 @@ fun OwnerAuthScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(OwnerBackground)
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -58,12 +52,12 @@ fun OwnerAuthScreen(
             text = "SplitStay",
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
-            color = OwnerBlue
+            color = MaterialTheme.colorScheme.primary
         )
 
         Text(
             text = "A Place to Stay, A Place to Belong.",
-            color = Color(0xFF64748B),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp
         )
 
@@ -73,7 +67,7 @@ fun OwnerAuthScreen(
             text = if (isRegister) "Create Owner Account" else "Welcome Back!",
             fontSize = 25.sp,
             fontWeight = FontWeight.Bold,
-            color = OwnerText
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Text(
@@ -89,7 +83,7 @@ fun OwnerAuthScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
-                containerColor = Color.White
+                containerColor = MaterialTheme.colorScheme.surface
             ),
             elevation = CardDefaults.cardElevation(3.dp)
         ) {
@@ -202,13 +196,13 @@ fun OwnerAuthScreen(
                         .height(52.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = OwnerPurple
+                        containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp
                         )
                     } else {
