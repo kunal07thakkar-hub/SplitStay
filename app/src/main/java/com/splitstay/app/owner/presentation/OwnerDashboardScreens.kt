@@ -16,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -434,6 +436,15 @@ private fun PropertyListingCard(property: PropertyListing, onEdit: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            if (property.coverImageUrl.isNotBlank()) {
+                AsyncImage(
+                    model = property.coverImageUrl,
+                    contentDescription = "Photo of ${property.propertyName}",
+                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -482,6 +493,15 @@ private fun PropertyListingCard(property: PropertyListing, onEdit: () -> Unit) {
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     "${property.address}, ${property.city} - ${property.pincode}",
+                    fontSize = 12.sp,
+                    color = Color(0xFF64748B)
+                )
+            }
+
+            if (property.amenities.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    property.amenities.take(5).joinToString(" • "),
                     fontSize = 12.sp,
                     color = Color(0xFF64748B)
                 )
