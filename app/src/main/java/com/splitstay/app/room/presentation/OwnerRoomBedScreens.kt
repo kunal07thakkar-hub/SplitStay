@@ -673,7 +673,6 @@ fun OwnerRoomBedManagementScreen(
 }
 
 private enum class BedManagementSection {
-    NEW_REQUESTS,
     CURRENT_STUDENT
 }
 
