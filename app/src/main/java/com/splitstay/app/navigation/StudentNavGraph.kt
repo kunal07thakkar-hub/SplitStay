@@ -56,7 +56,8 @@ fun NavGraphBuilder.studentNavGraph(
                 onPrivacyPolicy = {},
                 onTerms = {},
                 onLogout = onLogout,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onRefresh = { authViewModel.loadStudentProfile() }
             )
         }
         composable<StudentHome> {
