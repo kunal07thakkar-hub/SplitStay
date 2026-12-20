@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +45,7 @@ import com.splitstay.app.booking.data.BedInquiry
 import com.splitstay.app.booking.data.BedInquiryStatus
 import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.booking.data.BookingStatus
+import com.splitstay.app.util.displayDate
 import com.splitstay.app.booking.data.ExtensionRequestStatus
 import com.splitstay.app.booking.data.MoveOutRequestStatus
 import com.splitstay.app.booking.data.TokenPaymentStatus
@@ -237,11 +237,7 @@ fun OwnerRoomBedManagementScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = refreshCurrentScreen) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
+                actions = {}
             )
         }
     ) { padding ->
@@ -423,7 +419,7 @@ fun OwnerRoomBedManagementScreen(
                         Text("Monthly rent: ₹${bed.monthlyRent.toInt()}")
 
                         if (bed.expectedAvailableDate.isNotBlank()) {
-                            Text("Expected availability: ${bed.expectedAvailableDate}")
+                            Text("Expected availability: ${displayDate(bed.expectedAvailableDate)}")
                         }
 
                         Text(
@@ -733,7 +729,7 @@ private fun BedBookingRequestCard(
             )
 
             Text("Booking status: ${booking.status}")
-            Text("Move-in date: ${booking.moveInDate.ifBlank { "Not recorded" }}")
+            Text("Move-in date: ${booking.moveInDate.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Not recorded"}")
             Text("Monthly rent: ₹${booking.monthlyRent.toInt()}")
             Text("Phone: ${booking.studentPhone.ifBlank { "Not provided" }}")
             Text("Email: ${booking.studentEmail.ifBlank { "Not provided" }}")
@@ -775,14 +771,14 @@ private fun BookingHistoryCard(booking: Booking) {
             )
 
             Text("Booking status: ${booking.status}")
-            Text("Move-in date: ${booking.moveInDate.ifBlank { "Not recorded" }}")
+            Text("Move-in date: ${booking.moveInDate.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Not recorded"}")
 
             if (booking.approvedMoveOutDate.isNotBlank()) {
-                Text("Approved move-out: ${booking.approvedMoveOutDate}")
+                Text("Approved move-out: ${displayDate(booking.approvedMoveOutDate)}")
             }
 
             if (booking.actualVacatedDate.isNotBlank()) {
-                Text("Actual vacated date: ${booking.actualVacatedDate}")
+                Text("Actual vacated date: ${displayDate(booking.actualVacatedDate)}")
             }
 
             Text("Monthly rent: ₹${booking.monthlyRent.toInt()}")
@@ -829,7 +825,7 @@ private fun CurrentOccupantRequestCard(
             )
 
             Text("Booking status: ${booking.status}")
-            Text("Move-in date: ${booking.moveInDate}")
+            Text("Move-in date: ${displayDate(booking.moveInDate)}")
             Text("Monthly rent: ₹${booking.monthlyRent.toInt()}")
             Text("Phone: ${booking.studentPhone.ifBlank { "Not provided" }}")
             Text("Email: ${booking.studentEmail.ifBlank { "Not provided" }}")
@@ -840,11 +836,11 @@ private fun CurrentOccupantRequestCard(
             )
 
             if (booking.requestedMoveOutDate.isNotBlank()) {
-                Text("Requested move-out date: ${booking.requestedMoveOutDate}")
+                Text("Requested move-out date: ${displayDate(booking.requestedMoveOutDate)}")
             }
 
             if (booking.approvedMoveOutDate.isNotBlank()) {
-                Text("Approved move-out date: ${booking.approvedMoveOutDate}")
+                Text("Approved move-out date: ${displayDate(booking.approvedMoveOutDate)}")
             }
 
             if (hasPendingMoveOut) {
@@ -886,7 +882,7 @@ private fun CurrentOccupantRequestCard(
 
                 if (booking.requestedExtensionMoveOutDate.isNotBlank()) {
                     Text(
-                        "Proposed extended move-out date: ${booking.requestedExtensionMoveOutDate}"
+                        "Proposed extended move-out date: ${displayDate(booking.requestedExtensionMoveOutDate)}"
                     )
                 }
 
@@ -925,7 +921,7 @@ private fun CurrentOccupantRequestCard(
 
                 if (booking.extensionRequestStatus == ExtensionRequestStatus.APPROVED.name) {
                     Text(
-                        "Extension approved. New move-out date: ${booking.approvedMoveOutDate}",
+                        "Extension approved. New move-out date: ${displayDate(booking.approvedMoveOutDate)}",
                         color = MaterialTheme.colorScheme.primary
                     )
                 } else if (booking.extensionRequestStatus == ExtensionRequestStatus.REJECTED.name) {
@@ -943,12 +939,12 @@ private fun CurrentOccupantRequestCard(
 
             if (booking.actualVacatedDate.isNotBlank()) {
                 Text(
-                    "Student vacated on: ${booking.actualVacatedDate}",
+                    "Student vacated on: ${displayDate(booking.actualVacatedDate)}",
                     color = MaterialTheme.colorScheme.primary
                 )
 
                 Text(
-                    "Bed availability date: ${booking.bedAvailableFrom.ifBlank { "Not recorded" }}"
+                    "Bed availability date: ${booking.bedAvailableFrom.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Not recorded"}"
                 )
             } else if (canConfirmEarlyVacancy) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1000,7 +996,7 @@ private fun BedInquiryCard(
             Text("Preferred move-in: ${inquiry.requestedMoveInDate}")
             Text(
                 "Expected bed availability: " +
-                        inquiry.expectedAvailableDate.ifBlank { "Not yet confirmed" }
+                        inquiry.expectedAvailableDate.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Not yet confirmed"
             )
             Text("Phone: ${inquiry.studentPhone.ifBlank { "Not provided" }}")
             Text("Email: ${inquiry.studentEmail.ifBlank { "Not provided" }}")
@@ -1298,7 +1294,7 @@ private fun BedManagementCard(
             Text("Status: ${status.name.replace('_', ' ')}")
 
             if (bed.expectedAvailableDate.isNotBlank()) {
-                Text("Expected availability: ${bed.expectedAvailableDate}")
+                Text("Expected availability: ${displayDate(bed.expectedAvailableDate)}")
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
