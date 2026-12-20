@@ -672,7 +672,7 @@ describe("SplitStay account registration security", () => {
         }));
     });
 
-    it("allows a student to update only their own name and phone number", async () => {
+    it("allows a student to update only their own display name", async () => {
         const uid = "profile-edit-student";
         const email = "profile-edit-student@example.com";
         await testEnv.withSecurityRulesDisabled(async (context) => {
@@ -691,7 +691,6 @@ describe("SplitStay account registration security", () => {
         const batch = writeBatch(db);
         batch.update(doc(db, `users/${uid}`), {
             fullName: "Updated Name",
-            phoneNumber: "+919876543210",
             updatedAt: serverTimestamp()
         });
         batch.update(doc(db, `publicProfiles/${uid}`), {
@@ -700,6 +699,41 @@ describe("SplitStay account registration security", () => {
         await assertSucceeds(batch.commit());
     });
 
+    it("denies students from changing their registered mobile number", async () => {
+        const uid = "profile-mobile-locked";
+        const email = "profile-mobile-locked@example.com";
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), `users/${uid}`), {
+                uid, email, fullName: "Student", phoneNumber: "+919999999999",
+                role: "STUDENT", accountStatus: "ACTIVE", propertyName: ""
+            });
+        });
+        const db = testEnv.authenticatedContext(uid, {
+            email, email_verified: true
+        }).firestore();
+        await assertFails(updateDoc(doc(db, `users/${uid}`), {
+            phoneNumber: "+919876543210",
+            updatedAt: serverTimestamp()
+        }));
+    });
+
+    it("denies students from changing their registered email address", async () => {
+        const uid = "profile-email-locked";
+        const email = "profile-email-locked@example.com";
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), `users/${uid}`), {
+                uid, email, fullName: "Student", phoneNumber: "+919999999999",
+                role: "STUDENT", accountStatus: "ACTIVE", propertyName: ""
+            });
+        });
+        const db = testEnv.authenticatedContext(uid, {
+            email, email_verified: true
+        }).firestore();
+        await assertFails(updateDoc(doc(db, `users/${uid}`), {
+            email: "changed@example.com",
+            updatedAt: serverTimestamp()
+        }));
+    });
     it("denies profile edits that attempt to change account role or approval status", async () => {
         const uid = "profile-edit-protected";
         const email = "profile-edit-protected@example.com";
