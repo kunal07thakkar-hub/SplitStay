@@ -42,6 +42,7 @@ fun NavGraphBuilder.ownerNavGraph(
     navigation<OwnerGraph>(startDestination = OwnerHome) {
         composable<OwnerProfile> {
             val profile by authViewModel.ownerProfile.collectAsState()
+            val isProfileLoading by authViewModel.isOwnerProfileLoading.collectAsState()
             val bookingState by bookingViewModel.uiState.collectAsState()
             LaunchedEffect(Unit) { bookingViewModel.observeOwnerUpiProfile() }
             val isSaving by authViewModel.isProfileUpdating.collectAsState()
@@ -58,6 +59,7 @@ fun NavGraphBuilder.ownerNavGraph(
                 ownerPayeeName = bookingState.ownerUpiProfile?.payeeName.orEmpty(),
                 ownerQrImageUrl = bookingState.ownerUpiProfile?.qrImageUrl.orEmpty(),
                 isLoadingOwnerUpi = bookingState.isLoadingOwnerUpiProfile,
+                isRefreshing = isProfileLoading,
                 isSavingOwnerUpi = bookingState.isSubmitting,
                 ownerUpiError = bookingState.ownerUpiProfileError,
                 onSaveOwnerUpi = { upiId, payeeName, qrUrl ->
