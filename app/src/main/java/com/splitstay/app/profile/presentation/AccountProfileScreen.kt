@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +58,14 @@ fun AccountProfileScreen(
     phoneNumber: String,
     accountStatus: String,
     propertyName: String = "",
+    ownerUpiId: String = "",
+    ownerPayeeName: String = "",
+    ownerQrImageUrl: String = "",
+    isLoadingOwnerUpi: Boolean = false,
+    isRefreshing: Boolean = false,
+    isSavingOwnerUpi: Boolean = false,
+    ownerUpiError: String? = null,
+    onSaveOwnerUpi: (String, String, String) -> Unit = { _, _, _ -> },
     isSaving: Boolean = false,
     message: String? = null,
     errorMessage: String? = null,
@@ -65,7 +76,8 @@ fun AccountProfileScreen(
     onPrivacyPolicy: () -> Unit,
     onTerms: () -> Unit,
     onLogout: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onRefresh: () -> Unit = {}
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var showLogoutConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -82,20 +94,20 @@ fun AccountProfileScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { editing = true }) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit profile")
-                    }
-                }
+                actions = {}
             )
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { insets ->
+        PullToRefreshBox(
+            isRefreshing = isRefreshing || isLoadingOwnerUpi,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize().padding(insets)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(insets)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -155,6 +167,19 @@ fun AccountProfileScreen(
                 Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
+            if (roleLabel == "Property Owner") {
+                Spacer(Modifier.height(18.dp))
+                OwnerPaymentProfileCard(
+                    upiId = ownerUpiId,
+                    payeeName = ownerPayeeName,
+                    qrImageUrl = ownerQrImageUrl,
+                    isLoading = isLoadingOwnerUpi,
+                    isSaving = isSavingOwnerUpi,
+                    error = ownerUpiError,
+                    onSave = onSaveOwnerUpi
+                )
+            }
+
             Spacer(Modifier.height(18.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -163,12 +188,12 @@ fun AccountProfileScreen(
             ) {
                 Column(modifier = Modifier.padding(vertical = 6.dp)) {
                     Text("Account & support", modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    ProfileAction("Reset password", "Receive a secure password-reset email", onClick = { showPasswordConfirmation = true })
-                    ProfileAction("Contact admin", "Get help with your SplitStay account", onClick = onContactAdmin)
+                    ProfileAction("Reset password", "Send a reset link to your email", onClick = { showPasswordConfirmation = true })
+                    ProfileAction("Contact admin", "Contact SplitStay support", onClick = onContactAdmin)
                     Divider()
-                    ProfileAction("About us", "Learn about SplitStay", onClick = { infoDialog = "about" })
-                    ProfileAction("Privacy policy", "How account information is handled", onClick = { infoDialog = "privacy" })
-                    ProfileAction("Terms and conditions", "Read the terms for using SplitStay", onClick = { infoDialog = "terms" })
+                    ProfileAction("About us", "About SplitStay", onClick = { infoDialog = "about" })
+                    ProfileAction("Privacy policy", "Your account and data", onClick = { infoDialog = "privacy" })
+                    ProfileAction("Terms and conditions", "Rules for using SplitStay", onClick = { infoDialog = "terms" })
                 }
             }
 
@@ -182,6 +207,7 @@ fun AccountProfileScreen(
                 Text("  Log out")
             }
             Spacer(Modifier.height(20.dp))
+        }
         }
     }
 
@@ -258,9 +284,34 @@ fun AccountProfileScreen(
     }
     if (infoTitle != null) {
         val infoText = when (infoDialog) {
-            "about" -> "SplitStay helps students discover PG accommodation and manage their stay, bookings and rent. Property owners can manage listings, rooms, beds, booking requests and resident rent records."
-            "privacy" -> "SplitStay uses account details such as your name, email address and phone number to operate your account. Booking, property and payment-submission information is used to provide the accommodation workflow. Your account information is stored in Firebase services used by this application. Do not submit passwords, UPI PINs or bank credentials in chat or payment references. For questions about your data, contact the SplitStay administrator. This in-app summary is informational and does not replace a formal jurisdiction-specific privacy notice."
-            else -> "Use SplitStay only with accurate account and property information. Students are responsible for reviewing property details and confirming payment information before making a payment. Token and rent payments are handled according to the booking and rent terms shown in the app. Owners are responsible for accurate listings, resident records and manual payment verification. Do not use the app for unlawful activity or share account credentials. Continued use is subject to applicable law and the final policies published by the SplitStay administrator. This summary is informational and does not replace a legally reviewed agreement."
+            "about" -> """
+                SplitStay helps students find PGs and hostels, request a bed, and keep track of bookings and rent.
+
+                Owners can publish properties, manage rooms and beds, review requests, and track residents.
+            """.trimIndent()
+            "privacy" -> """
+                Information collected
+                • Account details: name, email and phone.
+                • Property, booking, rent and payment-reference records.
+
+                How it is used
+                • To run accounts, property listings, bookings and payment verification.
+
+                Keep payment credentials private. Never share passwords, UPI PINs or bank logins. Contact the SplitStay administrator for data questions.
+            """.trimIndent()
+            else -> """
+                Bookings and payments
+                • Provide accurate account and property details.
+                • The ₹1,000 token is non-refundable once paid and is credited toward rent as shown in the app.
+
+                Stay
+                • Minimum stay: one month.
+                • Move-out notice: one month.
+
+                Owners
+                • Keep property listings and resident records accurate.
+                • Verify bank or UPI payments before marking them paid.
+            """.trimIndent()
         }
         AlertDialog(
             onDismissRequest = { infoDialog = null },
@@ -270,6 +321,76 @@ fun AccountProfileScreen(
                 TextButton(onClick = { infoDialog = null }) { Text("Close") }
             }
         )
+    }
+}
+
+
+@Composable
+private fun OwnerPaymentProfileCard(
+    upiId: String,
+    payeeName: String,
+    qrImageUrl: String,
+    isLoading: Boolean,
+    isSaving: Boolean,
+    error: String?,
+    onSave: (String, String, String) -> Unit
+) {
+    var editedUpiId by remember(upiId) { mutableStateOf(upiId) }
+    var editedPayeeName by remember(payeeName) { mutableStateOf(payeeName) }
+    var editedQrUrl by remember(qrImageUrl) { mutableStateOf(qrImageUrl) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("UPI payment details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Students use these details to pay the booking token. Verify every payment in your bank or UPI app.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (upiId.isNotBlank()) {
+                Text("Current UPI ID: $upiId", style = MaterialTheme.typography.bodyMedium)
+                Text("Payee: ${payeeName.ifBlank { "Not provided" }}", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text("No UPI details saved yet.", color = MaterialTheme.colorScheme.error)
+            }
+            OutlinedTextField(
+                value = editedUpiId,
+                onValueChange = { editedUpiId = it },
+                label = { Text("UPI ID") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = editedPayeeName,
+                onValueChange = { editedPayeeName = it },
+                label = { Text("Payee name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = editedQrUrl,
+                onValueChange = { editedQrUrl = it },
+                label = { Text("QR image URL (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (isLoading) CircularProgressIndicator()
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(
+                onClick = { onSave(editedUpiId.trim(), editedPayeeName.trim(), editedQrUrl.trim()) },
+                enabled = !isSaving && editedUpiId.isNotBlank() && editedPayeeName.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (isSaving) "Saving…" else "Save payment details")
+            }
+        }
     }
 }
 
@@ -301,12 +422,19 @@ private fun ProfileValue(label: String, value: String) {
  * Hardware/gesture Back must exit the activity instead of revealing role selection.
  */
 @Composable
-fun DashboardExitHandler() {
+fun DashboardExitHandler(
+    onExitRequestAvailable: ((() -> Unit) -> Unit)? = null
+) {
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val requestExit = remember { { showExitDialog = true } }
+
+    SideEffect {
+        onExitRequestAvailable?.invoke(requestExit)
+    }
 
     BackHandler(enabled = true) {
-        showExitDialog = true
+        requestExit()
     }
 
     if (showExitDialog) {

@@ -74,6 +74,70 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
     )
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory())
 
+    val authUiState by authViewModel.uiState.collectAsState()
+    var isRestoringSession by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+
+    LaunchedEffect(isRestoringSession, authUiState) {
+        if (!isRestoringSession) return@LaunchedEffect
+        fun finishRestore() {
+            isRestoringSession = false
+        }
+        when (authUiState) {
+            AuthUiState.StudentProfileReady -> {
+                finishRestore()
+                navController.navigate(StudentHome) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.OwnerKycRequired -> {
+                finishRestore()
+                navController.navigate(OwnerKycRequired) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.OwnerPendingApproval -> {
+                finishRestore()
+                navController.navigate(OwnerPendingApproval) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.OwnerProfileReady -> {
+                finishRestore()
+                navController.navigate(OwnerHome) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.AdminReady -> {
+                finishRestore()
+                navController.navigate(AdminDashboard) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.EmailVerificationRequired, AuthUiState.EmailVerified -> {
+                finishRestore()
+                navController.navigate(EmailVerification) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            is AuthUiState.Error -> {
+                finishRestore()
+                navController.navigate(RoleSelection) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            else -> Unit
+        }
+    }
+
     val logoutAction: () -> Unit = {
         authViewModel.signOut()
         val restartIntent = Intent(context, com.splitstay.app.MainActivity::class.java).apply {
@@ -161,8 +225,13 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             SplitStaySplashScreen(
                 internetAvailable = internetAvailable,
                 onContinue = {
-                    navController.navigate(RoleSelection) {
-                        popUpTo<Splash> { inclusive = true }
+                    if (firebaseAuth.currentUser != null) {
+                        isRestoringSession = true
+                        authViewModel.restoreExistingSession()
+                    } else {
+                        navController.navigate(RoleSelection) {
+                            popUpTo<Splash> { inclusive = true }
+                        }
                     }
                 }
             )
@@ -208,7 +277,8 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
                 },
                 onReject = { ownerId, reason ->
                     kycViewModel.reviewApplication(ownerId, approved = false, reason = reason)
-                }
+                },
+                onRefresh = { kycViewModel.observePendingApplications() }
             )
         }
 
@@ -221,32 +291,33 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
 
         authNavGraph(
             authViewModel = authViewModel,
+            onBackToRoleSelection = { navController.popBackStack() },
             onRegistrationNeedsVerification = {
                 navController.navigate(EmailVerification) { launchSingleTop = true }
             },
             onStudentReady = {
                 navController.navigate(StudentHome) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerKycRequired = {
                 navController.navigate(OwnerKycRequired) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerPendingApproval = {
                 navController.navigate(OwnerPendingApproval) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerReady = {
                 navController.navigate(OwnerHome) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onAdminReady = {
                 navController.navigate(AdminDashboard) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             }
         )
@@ -256,13 +327,13 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             LaunchedEffect(uiState) {
                 when (uiState) {
                     AuthUiState.StudentProfileReady -> navController.navigate(StudentHome) {
-                        popUpTo<AuthGraph> { inclusive = true }
+                        popUpTo<RoleSelection> { inclusive = true }
                     }
                     AuthUiState.OwnerKycRequired -> navController.navigate(OwnerKycRequired) {
-                        popUpTo<AuthGraph> { inclusive = true }
+                        popUpTo<RoleSelection> { inclusive = true }
                     }
                     AuthUiState.AdminReady -> navController.navigate(AdminDashboard) {
-                        popUpTo<AuthGraph> { inclusive = true }
+                        popUpTo<RoleSelection> { inclusive = true }
                     }
                     else -> Unit
                 }
@@ -312,7 +383,8 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             OwnerApplicationStatusScreen(
                 application = application,
                 isLoading = isLoading,
-                errorMessage = errorMessage
+                errorMessage = errorMessage,
+                onRefresh = { kycViewModel.observeMyApplication() }
             )
         }
 

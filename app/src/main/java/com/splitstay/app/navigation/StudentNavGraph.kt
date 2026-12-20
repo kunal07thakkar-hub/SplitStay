@@ -3,6 +3,9 @@ package com.splitstay.app.navigation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -38,6 +41,7 @@ fun NavGraphBuilder.studentNavGraph(
         composable<StudentProfile> {
             val profile by authViewModel.studentProfile.collectAsState()
             val isSaving by authViewModel.isProfileUpdating.collectAsState()
+            val isProfileLoading by authViewModel.isStudentProfileLoading.collectAsState()
             val updateMessage by authViewModel.profileUpdateMessage.collectAsState()
             val updateError by authViewModel.profileUpdateError.collectAsState()
             AccountProfileScreen(
@@ -46,6 +50,7 @@ fun NavGraphBuilder.studentNavGraph(
                 email = authViewModel.currentUserEmail.orEmpty(),
                 phoneNumber = profile?.phoneNumber.orEmpty(),
                 accountStatus = profile?.accountStatus.orEmpty(),
+                isRefreshing = isProfileLoading,
                 isSaving = isSaving,
                 message = updateMessage,
                 errorMessage = updateError,
@@ -56,10 +61,15 @@ fun NavGraphBuilder.studentNavGraph(
                 onPrivacyPolicy = {},
                 onTerms = {},
                 onLogout = onLogout,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onRefresh = { authViewModel.loadStudentProfile() }
             )
         }
         composable<StudentHome> {
+            var requestDashboardExit by remember { mutableStateOf<(() -> Unit)?>(null) }
+            DashboardExitHandler(
+                onExitRequestAvailable = { request -> requestDashboardExit = request }
+            )
             val profile by authViewModel.studentProfile.collectAsState()
             val isLoading by authViewModel.isStudentProfileLoading.collectAsState()
             val errorMessage by authViewModel.studentProfileError.collectAsState()
@@ -80,14 +90,18 @@ fun NavGraphBuilder.studentNavGraph(
                 properties = properties,
                 bookings = bookingState.bookings,
                 errorMessage = errorMessage ?: propertyError,
-                onRetry = { authViewModel.loadStudentProfile(); propertyViewModel.retryStudentLoading() },
+                onRetry = {
+                    authViewModel.loadStudentProfile()
+                    propertyViewModel.retryStudentLoading()
+                    bookingViewModel.observeStudentBookings()
+                },
                 onSearchClick = { navController.navigate(StudentExplore) },
                 onBookingsClick = { navController.navigate(StudentBookings) },
                 onPropertyClick = { propertyId -> navController.navigate(StudentPropertyDetails(propertyId)) },
                 onInquiriesClick = { navController.navigate(StudentBedInquiries) },
                 onRentClick = { navController.navigate(StudentRentManagement) },
                 onProfileClick = { navController.navigate(StudentProfile) },
-                onNotificationsClick = { navController.navigate(NotificationCenter) }
+                onBackClick = { requestDashboardExit?.invoke() },
             )
         }
 
@@ -138,13 +152,23 @@ fun NavGraphBuilder.studentNavGraph(
             val isLoading by propertyViewModel.isStudentLoading.collectAsState()
             val errorMessage by propertyViewModel.studentErrorMessage.collectAsState()
             val selectedProperty = properties.firstOrNull { it.id == route.propertyId }
+            val rooms by roomBedViewModel.studentRooms.collectAsState()
+            val isRoomsLoading by roomBedViewModel.isStudentLoading.collectAsState()
+            LaunchedEffect(route.propertyId) {
+                roomBedViewModel.observeStudentRooms(route.propertyId)
+            }
 
             StudentPropertyDetailsScreen(
                 property = selectedProperty,
+                rooms = rooms,
+                isRoomsLoading = isRoomsLoading,
                 isLoading = isLoading,
                 errorMessage = errorMessage,
                 onBack = { navController.popBackStack() },
-                onRetry = { propertyViewModel.retryStudentLoading() },
+                onRetry = {
+                    propertyViewModel.retryStudentLoading()
+                    roomBedViewModel.refreshStudentRooms(route.propertyId)
+                },
                 onViewRooms = { navController.navigate(StudentRooms(route.propertyId)) }
             )
         }
