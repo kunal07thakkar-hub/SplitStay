@@ -58,7 +58,7 @@ fun AccountProfileScreen(
     isSaving: Boolean = false,
     message: String? = null,
     errorMessage: String? = null,
-    onSaveProfile: (String, String) -> Unit,
+    onSaveProfile: (String) -> Unit,
     onResetPassword: () -> Unit,
     onContactAdmin: () -> Unit,
     onAboutUs: () -> Unit,
@@ -72,7 +72,6 @@ fun AccountProfileScreen(
     var showPasswordConfirmation by rememberSaveable { mutableStateOf(false) }
     var infoDialog by rememberSaveable { mutableStateOf<String?>(null) }
     var editedName by remember(fullName) { mutableStateOf(fullName) }
-    var editedPhone by remember(phoneNumber) { mutableStateOf(phoneNumber) }
 
     Scaffold(
         topBar = {
@@ -199,21 +198,15 @@ fun AccountProfileScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = editedPhone,
-                        onValueChange = { editedPhone = it },
-                        label = { Text("Mobile number (10 digits or country code)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Text("Email address and mobile number cannot be changed at this time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Email address and account role are protected account identifiers. Use password reset for credential recovery.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = !isSaving && editedName.isNotBlank() && editedPhone.isNotBlank(),
+                    enabled = !isSaving && editedName.isNotBlank(),
                     onClick = {
-                        onSaveProfile(editedName.trim(), editedPhone.trim())
+                        onSaveProfile(editedName.trim())
                         editing = false
                     }
                 ) { Text(if (isSaving) "Saving…" else "Save") }
