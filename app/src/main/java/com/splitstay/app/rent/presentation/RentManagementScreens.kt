@@ -462,7 +462,7 @@ fun OwnerRentManagementScreen(
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
             } else if (state.cycles.isEmpty()) {
                 Text(
-                    "No rent records yet. Rent records are generated for confirmed bookings when this screen is opened.",
+                    "No rent records yet.",
                     modifier = Modifier.padding(vertical = 20.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
