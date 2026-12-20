@@ -878,6 +878,39 @@ fun OwnerAddPropertyScreen(
                                     }
                                     validationError = null
                                 },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = when (amenity) {
+                                            "Free Wi-Fi" -> Icons.Default.Wifi
+                                            "Late-night entry" -> Icons.Default.NightsStay
+                                            "Car parking" -> Icons.Default.LocalParking
+                                            "24×7 electricity" -> Icons.Default.Bolt
+                                            "Laundry" -> Icons.Default.LocalLaundryService
+                                            "Cooking allowed" -> Icons.Default.Restaurant
+                                            "Air conditioning" -> Icons.Default.AcUnit
+                                            "24×7 water" -> Icons.Default.WaterDrop
+                                            "Fridge" -> Icons.Default.Kitchen
+                                            "Geyser" -> Icons.Default.Shower
+                                            "Police verification" -> Icons.Default.VerifiedUser
+                                            "CCTV" -> Icons.Default.Videocam
+                                            "Two-wheeler parking" -> Icons.Default.TwoWheeler
+                                            "Electricity included" -> Icons.Default.Receipt
+                                            "Temple nearby" -> Icons.Default.Place
+                                            "Balcony" -> Icons.Default.Balcony
+                                            "Shop nearby" -> Icons.Default.Storefront
+                                            "RO water" -> Icons.Default.LocalDrink
+                                            "Washing machine" -> Icons.Default.LocalLaundryService
+                                            "Study table" -> Icons.Default.Desk
+                                            "Wardrobe / locker" -> Icons.Default.Lock
+                                            "Housekeeping" -> Icons.Default.CleaningServices
+                                            "Common lounge" -> Icons.Default.Weekend
+                                            "Fire safety" -> Icons.Default.FireExtinguisher
+                                            else -> Icons.Default.CheckCircle
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
                                 label = { Text(amenity, maxLines = 2) },
                                 modifier = Modifier.weight(1f)
                             )
