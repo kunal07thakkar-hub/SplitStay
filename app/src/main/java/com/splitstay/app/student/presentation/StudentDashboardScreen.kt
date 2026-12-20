@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import com.splitstay.app.property.data.PropertyListing
+import com.splitstay.app.booking.data.Booking
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,7 @@ fun StudentDashboardScreen(
     studentName: String = "Student",
     isLoading: Boolean = false,
     properties: List<PropertyListing> = emptyList(),
+    bookings: List<Booking> = emptyList(),
     onPropertyClick: (String) -> Unit = {},
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
@@ -43,6 +45,13 @@ fun StudentDashboardScreen(
     onProfileClick: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    val activeBookings = bookings.filter {
+        it.status == "APPROVED" ||
+                (it.status == "PENDING" &&
+                        it.ownerDecisionStatus == "APPROVED" &&
+                        it.tokenPaymentStatus == "VERIFIED")
+    }.sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+    val latestActiveBooking = activeBookings.firstOrNull()
     PullToRefreshBox(isRefreshing = isLoading, onRefresh = onRetry, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().background(StudentBackground)) {
             Column(
@@ -114,6 +123,15 @@ fun StudentDashboardScreen(
                     item { CategoryCard("Shared Rooms", Icons.Default.Bed, Color(0xFFFFF0D9), onSearchClick) }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
+                DashboardActionCard(
+                    icon = Icons.Default.CalendarMonth,
+                    title = if (latestActiveBooking == null) "Your Booking Status" else "${activeBookings.size} Active Booking${if (activeBookings.size == 1) "" else "s"}",
+                    description = latestActiveBooking?.let {
+                        "${it.propertyName} • Room ${it.roomNumber.ifBlank { "—" }} • Bed ${it.bedNumber.ifBlank { "—" }}"
+                    } ?: "No confirmed stay yet. Explore properties to find your next home.",
+                    onClick = if (latestActiveBooking == null) onSearchClick else onBookingsClick
+                )
+                Spacer(modifier = Modifier.height(12.dp))
                 DashboardActionCard(
                     icon = Icons.Default.AccountBalanceWallet,
                     title = "My Rent & Payments",
