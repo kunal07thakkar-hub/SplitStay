@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -215,11 +216,13 @@ fun BedInquiryChatScreen(
             )
         }
     ) { paddingValues ->
-
+        PullToRefreshBox(
+            isRefreshing = isLoading || isLoadingNames,
+            onRefresh = { retryKey++ },
+            modifier = Modifier.fillMaxSize().padding(paddingValues)
+        ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+            modifier = Modifier.fillMaxSize()
         ) {
 
             namesError?.let {
@@ -418,6 +421,7 @@ fun BedInquiryChatScreen(
                     }
                 }
             }
+        }
         }
     }
 }
