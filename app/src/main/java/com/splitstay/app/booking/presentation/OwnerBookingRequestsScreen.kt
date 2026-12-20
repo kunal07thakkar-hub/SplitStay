@@ -113,17 +113,6 @@ fun OwnerBookingRequestsScreen(
                         booking.extensionRequestStatus == ExtensionRequestStatus.PENDING.name)
     }
 
-    val pendingActionCount = state.bookings.count { booking ->
-        (booking.status == BookingStatus.PENDING.name &&
-                (booking.ownerDecisionStatus == "PENDING" ||
-                        (booking.ownerDecisionStatus == "APPROVED" &&
-                                booking.tokenPaymentStatus == TokenPaymentStatus.PENDING.name))) ||
-                (booking.status == BookingStatus.APPROVED.name &&
-                        (booking.moveOutRequestStatus == MoveOutRequestStatus.PENDING.name ||
-                                (booking.moveOutRequestStatus == MoveOutRequestStatus.APPROVED.name &&
-                                        booking.extensionRequestStatus == ExtensionRequestStatus.PENDING.name)))
-    }
-
     val isRefreshing = state.isLoading || state.isLoadingOwnerInquiries
 
     Scaffold(
@@ -956,13 +945,23 @@ private fun OwnerBookingCard(
                 )
             }
 
-            Text("Property: ${booking.propertyName.ifBlank { "Property" }}")
-            Text("Room: ${booking.roomNumber.ifBlank { "Not recorded" }}")
-            Text("Bed: ${booking.bedNumber.ifBlank { "Not recorded" }}")
-            Text("Email: ${booking.studentEmail.ifBlank { "Not provided" }}")
-            Text("Mobile: ${booking.studentPhone.ifBlank { "Not provided" }}")
-            Text("Monthly rent: ₹${booking.monthlyRent.toInt()}")
-            Text("Move-in date: ${booking.moveInDate.ifBlank { "Not recorded" }}")
+            Text(
+                "${booking.propertyName.ifBlank { "Property" }} • Room ${booking.roomNumber.ifBlank { "—" }} • Bed ${booking.bedNumber.ifBlank { "—" }}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "₹${booking.monthlyRent.toInt()} / month • Move-in ${booking.moveInDate.ifBlank { "Not recorded" }}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            val contactDetails = listOf(
+                booking.studentPhone.takeIf { it.isNotBlank() },
+                booking.studentEmail.takeIf { it.isNotBlank() }
+            ).filterNotNull().joinToString(" • ")
+            if (contactDetails.isNotBlank()) {
+                Text(contactDetails, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
             if (isPending) {
                 Row(
@@ -987,12 +986,11 @@ private fun OwnerBookingCard(
                 }
             }
 
-            if (booking.status == BookingStatus.APPROVED.name) {
-                Text(
-                    "Move-out request: ${booking.moveOutRequestStatus}",
-                    fontWeight = FontWeight.Bold
-                )
-
+            if (booking.status == BookingStatus.APPROVED.name &&
+                (hasPendingMoveOut ||
+                        booking.moveOutRequestStatus == MoveOutRequestStatus.APPROVED.name ||
+                        booking.actualVacatedDate.isNotBlank())
+            ) {
                 if (booking.requestedMoveOutDate.isNotBlank()) {
                     Text("Requested move-out date: ${booking.requestedMoveOutDate}")
                 }
