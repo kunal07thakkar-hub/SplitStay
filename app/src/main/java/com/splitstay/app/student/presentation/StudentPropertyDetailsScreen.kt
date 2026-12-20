@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.splitstay.app.property.data.PropertyListing
+import com.splitstay.app.room.data.Room
 import java.util.Locale
 import coil.compose.AsyncImage
 
@@ -48,6 +49,8 @@ import coil.compose.AsyncImage
 @Composable
 fun StudentPropertyDetailsScreen(
     property: PropertyListing?,
+    rooms: List<Room> = emptyList(),
+    isRoomsLoading: Boolean = false,
     isLoading: Boolean,
     errorMessage: String?,
     onBack: () -> Unit,
@@ -244,6 +247,61 @@ fun StudentPropertyDetailsScreen(
                                     text = property.description,
                                     style = MaterialTheme.typography.bodyLarge
                                 )
+                            }
+                        }
+
+                        DetailsSection(title = "Rooms") {
+                            if (isRoomsLoading && rooms.isEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            } else if (rooms.isEmpty()) {
+                                Text(
+                                    "Room details are not available yet.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                rooms.forEach { room ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surface
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(
+                                                    "Room ${room.roomNumber}",
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    room.roomType.ifBlank { "Room" },
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    style = MaterialTheme.typography.labelLarge
+                                                )
+                                                Text(
+                                                    "${room.capacity} beds · ${room.bedCount} listed",
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            }
+                                            Icon(
+                                                Icons.Default.ChevronRight,
+                                                contentDescription = "View room beds",
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 
