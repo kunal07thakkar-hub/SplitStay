@@ -52,6 +52,7 @@ class RoomBedRepository(
             ?: throw IllegalStateException("Please sign in again.")
 
         user.reload().await()
+        user.getIdToken(true).await()
 
         if (!user.isEmailVerified) {
             throw IllegalStateException("Please verify your email.")
