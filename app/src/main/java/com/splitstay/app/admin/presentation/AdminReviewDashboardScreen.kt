@@ -60,8 +60,8 @@ fun AdminReviewDashboardScreen(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(Modifier.padding(18.dp)) {
-                Text("Pending applications", color = AdminSecondary, fontSize = 13.sp)
-                Text(applications.size.toString(), color = AdminText, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("Pending applications", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Text(applications.size.toString(), color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -70,7 +70,7 @@ fun AdminReviewDashboardScreen(
             Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             Text(
                 "Admin access requires an administrator profile provisioned by the project owner.",
-                color = AdminSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp
             )
         }
@@ -82,7 +82,7 @@ fun AdminReviewDashboardScreen(
             }
         } else if (applications.isEmpty()) {
             Spacer(Modifier.height(28.dp))
-            Text("No pending applications.", color = AdminSecondary)
+            Text("No pending applications.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Spacer(Modifier.height(20.dp))
             applications.forEach { item ->
@@ -92,8 +92,8 @@ fun AdminReviewDashboardScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(Modifier.padding(18.dp)) {
-                        Text(item.propertyName, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = AdminText)
-                        Text(item.ownerName, color = AdminSecondary, fontSize = 13.sp)
+                        Text(item.propertyName, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(item.ownerName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         Spacer(Modifier.height(12.dp))
                         Detail("Email", item.email)
                         Detail("Phone", item.phoneNumber)
@@ -105,12 +105,12 @@ fun AdminReviewDashboardScreen(
                         Detail("Property photos", "${item.propertyPhotoCount} selected on owner's device")
 
                         Spacer(Modifier.height(12.dp))
-                        Surface(containerColor = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(10.dp)) {
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(10.dp)) {
                             Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                                 Text(
                                     "Files are not uploaded. This screen contains application metadata only; verify documents separately before approving.",
-                                    color = AdminText,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp
                                 )
@@ -175,7 +175,7 @@ private fun Detail(label: String, value: String) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(label, color = AdminSecondary, fontSize = 12.sp, modifier = Modifier.weight(0.9f))
-        Text(value.ifBlank { "—" }, color = AdminText, fontSize = 12.sp, modifier = Modifier.weight(1.1f))
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(0.9f))
+        Text(value.ifBlank { "—" }, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, modifier = Modifier.weight(1.1f))
     }
 }
