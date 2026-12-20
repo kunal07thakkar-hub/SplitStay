@@ -175,38 +175,46 @@ private fun StudentRentCycleCard(
         ) {
             bookingLabel?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
             Text(cycle.propertyName.ifBlank { "Your booking" }, fontWeight = FontWeight.Bold)
-            Text("Rent cycle: ${cycle.month}", style = MaterialTheme.typography.titleMedium)
-            Text("Occupied period: ${cycle.periodStart} to ${cycle.periodEnd}")
-            Text("Rent due: ${rupees(cycle.amountDue)}")
-            if (cycle.tokenCreditApplied > 0.009) {
-                Text("Token adjusted against rent: ${rupees(cycle.tokenCreditApplied)}", color = MaterialTheme.colorScheme.primary)
-            }
-            Text("Rent payments verified: ${rupees(cycle.amountPaid)}")
-            Text("Outstanding: ${rupees(cycle.balance)}", fontWeight = FontWeight.SemiBold)
-            if (cycle.creditAmount > 0.009) {
-                Text("Credit / overpayment to settle: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
-            }
-            Text("Due date: ${cycle.dueDate} • Grace through ${cycle.graceEndDate}")
-            Text(
-                "Status: ${cycle.displayStatus()}",
-                color = when (cycle.displayStatus()) {
-                    "PAID" -> MaterialTheme.colorScheme.primary
-                    "OVERDUE" -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.tertiary
-                },
-                fontWeight = FontWeight.Bold
-            )
-
-            when (cycle.displayStatus()) {
-                "VOIDED" -> Text("This rent cycle was voided after the approved move-out date changed.")
-                "CREDIT" -> Text("This cycle has an overpayment credit to settle: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
-                "PAID" -> Text("This rent cycle is fully paid.", color = MaterialTheme.colorScheme.primary)
+            Text(cycle.month, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Outstanding", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(rupees(cycle.balance), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    cycle.displayStatus(),
+                    color = when (cycle.displayStatus()) {
+                        "PAID" -> MaterialTheme.colorScheme.primary
+                        "OVERDUE" -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.tertiary
+                    },
+                    fontWeight = FontWeight.Bold
+                )
             }
             OutlinedButton(onClick = onExpand, modifier = Modifier.fillMaxWidth()) {
-                Text(if (expanded) "Hide details" else if (cycle.balance > 0.009) "Pay rent / View history" else "View payment history")
+                Text(if (expanded) "Hide details" else if (cycle.balance > 0.009) "Pay rent / View details" else "View rent details")
             }
 
             if (expanded) {
+                Text("Rent due: ${rupees(cycle.amountDue)}")
+                Text("Occupied period: ${cycle.periodStart} to ${cycle.periodEnd}")
+                Text("Verified rent payments: ${rupees(cycle.amountPaid)}")
+                if (cycle.tokenCreditApplied > 0.009) {
+                    Text("Booking token adjusted: ${rupees(cycle.tokenCreditApplied)}", color = MaterialTheme.colorScheme.primary)
+                }
+                if (cycle.creditAmount > 0.009) {
+                    Text("Credit / overpayment: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
+                }
+                Text("Due date: ${cycle.dueDate} • Grace through ${cycle.graceEndDate}")
+                when (cycle.displayStatus()) {
+                    "VOIDED" -> Text("This rent cycle was voided after the approved move-out date changed.")
+                    "CREDIT" -> Text("This cycle has an overpayment credit to settle: ${rupees(cycle.creditAmount)}", color = MaterialTheme.colorScheme.primary)
+                    "PAID" -> Text("This rent cycle is fully paid.", color = MaterialTheme.colorScheme.primary)
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 if (cycle.balance > 0.009 && attempts.any { it.status == RentPaymentStatus.SUBMITTED }) {
                     Text(
