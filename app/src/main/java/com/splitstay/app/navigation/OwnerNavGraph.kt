@@ -41,7 +41,14 @@ fun NavGraphBuilder.ownerNavGraph(
                 fullName = profile?.fullName.orEmpty(),
                 email = authViewModel.currentUserEmail.orEmpty(),
                 propertyName = profile?.propertyName.orEmpty(),
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onSignOut = {
+                    authViewModel.signOut()
+                    navController.navigate(RoleSelection) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
         composable<OwnerHome> {
