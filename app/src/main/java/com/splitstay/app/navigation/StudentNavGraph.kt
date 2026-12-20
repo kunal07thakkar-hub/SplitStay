@@ -46,6 +46,7 @@ fun NavGraphBuilder.studentNavGraph(
             val isLoading by authViewModel.isStudentProfileLoading.collectAsState()
             val errorMessage by authViewModel.studentProfileError.collectAsState()
             val properties by propertyViewModel.studentProperties.collectAsState()
+            val bookingState by bookingViewModel.uiState.collectAsState()
             val isPropertiesLoading by propertyViewModel.isStudentLoading.collectAsState()
             val propertyError by propertyViewModel.studentErrorMessage.collectAsState()
 
@@ -59,6 +60,7 @@ fun NavGraphBuilder.studentNavGraph(
                 studentName = profile?.fullName ?: "Student",
                 isLoading = isLoading || isPropertiesLoading,
                 properties = properties,
+                bookings = bookingState.bookings,
                 errorMessage = errorMessage ?: propertyError,
                 onRetry = { authViewModel.loadStudentProfile(); propertyViewModel.retryStudentLoading() },
                 onSearchClick = { navController.navigate(StudentExplore) },
