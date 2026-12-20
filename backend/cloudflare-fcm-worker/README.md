@@ -9,6 +9,7 @@ This Worker is an optional, Firebase-Spark-compatible external sender. It uses F
 - Reads that user's registered Android device tokens from users/{recipientUid}/devices.
 - Sends data-only FCM messages so SplitStayFirebaseMessagingService can display the push.
 - Removes device-token documents when FCM reports an unregistered token.
+- A one-minute Cloudflare Cron Trigger checks booking state changes and sends notifications for owner decisions, token-payment updates, move-out requests, extension requests, cancellations and completions. The first poll records a baseline; later changes generate notifications.
 
 ## Deploy
 
@@ -19,8 +20,9 @@ This Worker is an optional, Firebase-Spark-compatible external sender. It uses F
    `wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON`
 5. Create a long random webhook secret and store it:
    `wrangler secret put SPLITSTAY_WEBHOOK_SECRET`
-6. From this folder run `wrangler deploy`.
-7. Keep both secrets private. Never add them to GitHub, app resources, BuildConfig, or the Android client.
+6. Create a Cloudflare KV namespace with `wrangler kv namespace create BOOKING_STATE` and replace `REPLACE_WITH_KV_NAMESPACE_ID` in `wrangler.toml` with the returned namespace ID.
+7. From this folder run `wrangler deploy`.
+8. Keep both secrets private. Never add them to GitHub, app resources, BuildConfig, or the Android client.
 
 ## Request
 
@@ -46,4 +48,4 @@ Allowed routes: STUDENT_BOOKINGS, OWNER_BOOKINGS, STUDENT_RENT, OWNER_RENT, STUD
 
 ## Important integration boundary
 
-The Worker is a trusted delivery endpoint, not a Firestore event trigger. A trusted event processor must call it after validating each business event and determining the recipient. Firebase Spark does not provide deployed Cloud Functions triggers. Do not have clients choose arbitrary recipient UIDs or call this endpoint directly. The app-side token registration, FCM receiver, notification centre, and Firestore read rules are already included; deploying this Worker alone does not automatically generate booking/rent events.
+The scheduled booking poller uses the dedicated KV namespace to remember each booking's last notification-relevant state. It does not require Firebase Cloud Functions and is compatible with Firebase Spark. It currently monitors booking and token-payment state fields; rent-cycle event notifications are not included yet. The manual `/send` endpoint remains restricted to trusted server-side callers. Do not embed the webhook secret in the Android app.
