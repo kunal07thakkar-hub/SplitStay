@@ -1,0 +1,166 @@
+const allowedRoutes = new Set([
+  "", "STUDENT_BOOKINGS", "OWNER_BOOKINGS", "STUDENT_RENT",
+  "OWNER_RENT", "STUDENT_INQUIRIES", "OWNER_INQUIRIES", "OWNER_PROPERTIES"
+]);
+
+function base64Url(value) {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function pemToArrayBuffer(pem) {
+  const body = pem.replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "").replace(/\s/g, "");
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+async function accessToken(serviceAccount) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = base64Url(JSON.stringify({
+    iss: serviceAccount.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/datastore",
+    aud: serviceAccount.token_uri,
+    iat: now,
+    exp: now + 3600
+  }));
+  const unsigned = header + "." + claim;
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToArrayBuffer(serviceAccount.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const assertion = unsigned + "." + base64Url(signature);
+  const response = await fetch(serviceAccount.token_uri, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    })
+  });
+  if (!response.ok) throw new Error("Google OAuth token exchange failed: " + response.status);
+  return (await response.json()).access_token;
+}
+
+async function firestoreRequest(url, token, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  if (!response.ok) throw new Error("Firestore request failed: " + response.status + " " + await response.text());
+  return response.status === 204 ? null : response.json();
+}
+
+async function sendNotification(request, env) {
+  const body = await request.json();
+  const recipientUid = String(body.recipientUid || "");
+  const title = String(body.title || "").trim().slice(0, 100);
+  const messageBody = String(body.body || "").trim().slice(0, 500);
+  const type = String(body.type || "GENERAL");
+  const route = String(body.route || "");
+
+  if (!recipientUid || recipientUid.length > 128 || !title || !messageBody ||
+      !["BOOKING_UPDATE", "PAYMENT_UPDATE", "RENT_UPDATE", "PROPERTY_UPDATE", "GENERAL"].includes(type) ||
+      !allowedRoutes.has(route)) {
+    return Response.json({ error: "Invalid notification payload." }, { status: 400 });
+  }
+
+  const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  const projectId = env.FIREBASE_PROJECT_ID || serviceAccount.project_id;
+  if (projectId !== serviceAccount.project_id) {
+    return Response.json({ error: "Firebase project configuration mismatch." }, { status: 500 });
+  }
+  const token = await accessToken(serviceAccount);
+  const base = "https://firestore.googleapis.com/v1/projects/" + projectId +
+    "/databases/(default)/documents";
+  const deviceCollection = base + "/users/" + encodeURIComponent(recipientUid) + "/devices";
+  const devices = await firestoreRequest(deviceCollection + "?pageSize=100", token);
+  const notificationId = crypto.randomUUID();
+  const notificationUrl = base + "/users/" + encodeURIComponent(recipientUid) +
+    "/notifications?documentId=" + notificationId;
+  await firestoreRequest(notificationUrl, token, {
+    method: "POST",
+    body: JSON.stringify({
+      fields: {
+        title: { stringValue: title },
+        body: { stringValue: messageBody },
+        type: { stringValue: type },
+        route: { stringValue: route },
+        read: { booleanValue: false },
+        createdAt: { timestampValue: new Date().toISOString() }
+      }
+    })
+  });
+
+  const tokens = (devices.documents || []).map(document => ({
+    name: document.name,
+    token: document.fields?.token?.stringValue
+  })).filter(device => device.token);
+  const results = await Promise.all(tokens.map(async device => {
+    const response = await fetch(
+      "https://fcm.googleapis.com/v1/projects/" + projectId + "/messages:send",
+      {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          message: {
+            token: device.token,
+            data: { title, body: messageBody, type, route },
+            android: { priority: "HIGH" }
+          }
+        })
+      }
+    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      if (response.status === 404 || errorText.includes("UNREGISTERED")) {
+        await firestoreRequest("https://firestore.googleapis.com/v1/" + device.name, token, { method: "DELETE" });
+      }
+      return { success: false, status: response.status };
+    }
+    return { success: true };
+  }));
+
+  return Response.json({
+    notificationId,
+    registeredDevices: tokens.length,
+    sent: results.filter(result => result.success).length,
+    failed: results.filter(result => !result.success).length
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "GET" && new URL(request.url).pathname === "/health") {
+      return Response.json({ service: "SplitStay FCM sender", status: "ok" });
+    }
+    if (request.method !== "POST" || new URL(request.url).pathname !== "/send") {
+      return new Response("Not found", { status: 404 });
+    }
+    if (!env.SPLITSTAY_WEBHOOK_SECRET ||
+        request.headers.get("authorization") !== "Bearer " + env.SPLITSTAY_WEBHOOK_SECRET) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+    try {
+      return await sendNotification(request, env);
+    } catch (error) {
+      return Response.json({ error: error.message || "Notification delivery failed." }, { status: 500 });
+    }
+  }
+};
