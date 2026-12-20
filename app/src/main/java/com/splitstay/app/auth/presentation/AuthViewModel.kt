@@ -449,6 +449,51 @@ class AuthViewModel(
         }
     }
 
+    /**
+     * Restores the Firebase-persisted account after an application restart.
+     * Firebase Auth keeps the credential session; this resolves the account's
+     * current role and authorization status from Firestore before navigation.
+     */
+    fun restoreExistingSession() {
+        if (_uiState.value == AuthUiState.Loading) return
+        viewModelScope.launch {
+            _uiState.value = AuthUiState.Loading
+            try {
+                val user = repository.refreshCurrentUser()
+                if (user == null) {
+                    _uiState.value = AuthUiState.Idle
+                    return@launch
+                }
+                if (!user.isEmailVerified) {
+                    _uiState.value = AuthUiState.EmailVerificationRequired
+                    return@launch
+                }
+                user.getIdToken(true).await()
+                val profile = userRepository.getUserProfile(user.uid)
+                    ?: throw IllegalStateException(
+                        "Your account profile is not complete. Please contact support."
+                    )
+                _uiState.value = when {
+                    profile.role == "STUDENT" && profile.accountStatus == "ACTIVE" ->
+                        AuthUiState.StudentProfileReady
+                    profile.role == "OWNER" && profile.accountStatus == "PENDING_KYC" ->
+                        AuthUiState.OwnerKycRequired
+                    profile.role == "OWNER" && profile.accountStatus in listOf("PENDING_APPROVAL", "REJECTED") ->
+                        AuthUiState.OwnerPendingApproval
+                    profile.role == "OWNER" && profile.accountStatus == "APPROVED" ->
+                        AuthUiState.OwnerProfileReady
+                    profile.role == "ADMIN" && profile.accountStatus == "ACTIVE" ->
+                        AuthUiState.AdminReady
+                    else -> AuthUiState.Error("Your account is not currently active.")
+                }
+            } catch (exception: Exception) {
+                _uiState.value = AuthUiState.Error(
+                    exception.localizedMessage ?: "Could not restore your session. Please try again."
+                )
+            }
+        }
+    }
+
     // -----------------------------------------
     // LOGIN
     // -----------------------------------------
