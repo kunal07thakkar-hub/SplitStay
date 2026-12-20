@@ -453,7 +453,7 @@ fun OwnerBookingRequestsScreen(
                 } else {
                     item {
                                             SectionHeading(title = "Bed Inquiries", count = state.ownerBedInquiries.size)
-                                            Text(text = "Private conversations with prospective students. An inquiry does not reserve or lock a bed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(text = "An inquiry does not reserve a bed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         if (state.ownerBedInquiries.isEmpty()) {
                                             item { EmptySectionText(if (state.isLoadingOwnerInquiries) "Loading bed inquiries..." else "No bed inquiries found.") }
