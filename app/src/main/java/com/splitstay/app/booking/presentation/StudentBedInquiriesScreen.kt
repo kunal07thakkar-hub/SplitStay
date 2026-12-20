@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.splitstay.app.util.displayDate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -242,14 +243,12 @@ private fun StudentInquiryCard(
 
             InquiryDetail(
                 label = "Requested move-in",
-                value = inquiry.requestedMoveInDate
+                value = displayDate(inquiry.requestedMoveInDate)
             )
 
             InquiryDetail(
                 label = "Expected availability",
-                value = inquiry.expectedAvailableDate.ifBlank {
-                    "Not confirmed"
-                }
+                value = inquiry.expectedAvailableDate.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Not confirmed"
             )
 
             if (inquiry.message.isNotBlank()) {
