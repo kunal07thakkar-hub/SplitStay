@@ -163,24 +163,19 @@ fun OwnerDashboardScreen(
                     }
                 }
 
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = ArcticBlue
-                        ),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            if (propertyName.isNotBlank()) {
-                                Text(
-                                    propertyName,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = OwnerBlue,
-                                    modifier = Modifier.padding(top = 8.dp)
-                                )
-                            }
-
+                if (propertyName.isNotBlank()) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = ArcticBlue),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Text(
+                                propertyName,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = OwnerBlue,
+                                modifier = Modifier.fillMaxWidth().padding(18.dp)
+                            )
                         }
                     }
                 }
