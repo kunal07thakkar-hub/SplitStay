@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -138,21 +139,23 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
         factory = BookingViewModelFactory(bookingRepository, rentRepository)
     )
 
-    NavHost(navController = navController, startDestination = Splash) {
-        androidx.compose.runtime.LaunchedEffect(notificationRoute) {
-            if (notificationRoute != null) {
-                when (notificationRoute) {
-                    "STUDENT_BOOKINGS" -> navController.navigate(StudentBookings)
-                    "OWNER_BOOKINGS" -> navController.navigate(OwnerBookingRequests)
-                    "STUDENT_RENT" -> navController.navigate(StudentRentManagement)
-                    "OWNER_RENT" -> navController.navigate(OwnerRentManagement)
-                    "STUDENT_INQUIRIES" -> navController.navigate(StudentBedInquiries)
-                    "OWNER_INQUIRIES" -> navController.navigate(OwnerBookingRequests)
-                    "OWNER_PROPERTIES" -> navController.navigate(OwnerProperties)
-                    else -> navController.navigate(NotificationCenter)
-                }
+    androidx.compose.runtime.LaunchedEffect(notificationRoute) {
+        if (notificationRoute != null) {
+            when (notificationRoute) {
+                "STUDENT_BOOKINGS" -> navController.navigate(StudentBookings)
+                "OWNER_BOOKINGS" -> navController.navigate(OwnerBookingRequests)
+                "STUDENT_RENT" -> navController.navigate(StudentRentManagement)
+                "OWNER_RENT" -> navController.navigate(OwnerRentManagement)
+                "STUDENT_INQUIRIES" -> navController.navigate(StudentBedInquiries)
+                "OWNER_INQUIRIES" -> navController.navigate(OwnerBookingRequests)
+                "OWNER_PROPERTIES" -> navController.navigate(OwnerProperties)
+                else -> navController.navigate(NotificationCenter)
             }
         }
+    }
+
+    NavHost(navController = navController, startDestination = Splash) {
+
 
         composable<Splash> {
             SplitStaySplashScreen(
