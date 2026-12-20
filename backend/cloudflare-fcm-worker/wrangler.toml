@@ -1,0 +1,6 @@
+name = "splitstay-fcm-sender"
+main = "src/index.js"
+compatibility_date = "2026-12-20"
+
+[vars]
+FIREBASE_PROJECT_ID = "splitstay-7b551"
