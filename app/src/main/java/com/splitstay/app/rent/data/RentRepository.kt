@@ -186,7 +186,7 @@ class RentRepository(
         )
 
         if (isTemporary) {
-            val retryDelay = (1_000L * (1L shl attempt.coerceAtMost(5)))
+            val retryDelay = (1_000L * (1L shl attempt.coerceAtMost(5L).toInt()))
                 .coerceAtMost(30_000L)
             delay(retryDelay)
         }

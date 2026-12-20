@@ -1,3 +1,4 @@
+
 {
   "indexes": [],
   "fieldOverrides": [
@@ -5,6 +6,10 @@
       "collectionGroup": "rentCycles",
       "fieldPath": "studentId",
       "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
         {
           "order": "ASCENDING",
           "queryScope": "COLLECTION_GROUP"
@@ -15,6 +20,10 @@
       "collectionGroup": "rentCycles",
       "fieldPath": "ownerId",
       "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
         {
           "order": "ASCENDING",
           "queryScope": "COLLECTION_GROUP"
