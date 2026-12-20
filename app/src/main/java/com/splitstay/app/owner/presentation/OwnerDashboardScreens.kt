@@ -191,7 +191,7 @@ fun OwnerDashboardScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OwnerStatCard(
-                                "Occupied beds",
+                                "Total occupied beds",
                                 occupiedBedCount.toString(),
                                 Icons.Default.Bed,
                                 Modifier.weight(1f),
@@ -207,14 +207,14 @@ fun OwnerDashboardScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OwnerStatCard(
-                                "Properties",
+                                "Total properties",
                                 propertyCount.toString(),
                                 Icons.Default.Apartment,
                                 Modifier.weight(1f),
                                 onPropertiesClick
                             )
                             OwnerStatCard(
-                                "New requests",
+                                "Total new requests",
                                 newRequestCount.toString(),
                                 Icons.Default.Bookmark,
                                 Modifier.weight(1f),
