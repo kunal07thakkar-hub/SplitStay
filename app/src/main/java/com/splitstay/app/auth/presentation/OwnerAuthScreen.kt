@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -234,7 +235,7 @@ fun OwnerAuthScreen(
                             "Already registered? Login"
                         else
                             "New to SplitStay? Register",
-                        color = OwnerBlue
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
