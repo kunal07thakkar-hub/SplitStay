@@ -320,7 +320,8 @@ fun OwnerRentManagementScreen(
     viewModel: RentViewModel,
     bookings: List<Booking> = emptyList(),
     onBack: () -> Unit,
-    initialView: String = "Payments"
+    initialView: String = "Payments",
+    onManageStudents: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     var expandedKey by remember { mutableStateOf("") }
@@ -420,6 +421,14 @@ fun OwnerRentManagementScreen(
                 )
             }
             if (selectedView == "Residents") {
+                OutlinedButton(
+                    onClick = onManageStudents,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Groups, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Manage rooms & beds")
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
