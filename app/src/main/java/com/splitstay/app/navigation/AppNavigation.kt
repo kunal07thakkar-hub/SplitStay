@@ -1,5 +1,7 @@
 package com.splitstay.app.navigation
 
+import android.content.Intent
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -70,6 +72,21 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
         )
     )
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory())
+
+    val logoutAction: () -> Unit = {
+        authViewModel.signOut()
+        val restartIntent = Intent(context, com.splitstay.app.MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        context.startActivity(restartIntent)
+    }
+    val contactAdminAction: () -> Unit = {
+        android.widget.Toast.makeText(
+            context,
+            "Admin contact details have not been configured yet.",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
 
     val firestore = FirebaseFirestore.getInstance()
     val firebaseAuth = FirebaseAuth.getInstance()
@@ -302,7 +319,9 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             propertyViewModel = propertyViewModel,
             roomBedViewModel = roomBedViewModel,
             bookingViewModel = bookingViewModel,
-            rentViewModel = rentViewModel
+            rentViewModel = rentViewModel,
+            onLogout = logoutAction,
+            onContactAdmin = contactAdminAction
         )
 
         ownerNavGraph(
@@ -311,7 +330,9 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             propertyViewModel = propertyViewModel,
             roomBedViewModel = roomBedViewModel,
             bookingViewModel = bookingViewModel,
-            rentViewModel = rentViewModel
+            rentViewModel = rentViewModel,
+            onLogout = logoutAction,
+            onContactAdmin = contactAdminAction
         )
     }
 }
