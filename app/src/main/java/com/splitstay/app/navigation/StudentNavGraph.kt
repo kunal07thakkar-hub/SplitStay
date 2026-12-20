@@ -45,19 +45,24 @@ fun NavGraphBuilder.studentNavGraph(
             val profile by authViewModel.studentProfile.collectAsState()
             val isLoading by authViewModel.isStudentProfileLoading.collectAsState()
             val errorMessage by authViewModel.studentProfileError.collectAsState()
+            val properties by propertyViewModel.studentProperties.collectAsState()
+            val isPropertiesLoading by propertyViewModel.isStudentLoading.collectAsState()
 
             LaunchedEffect(Unit) {
                 authViewModel.loadStudentProfile()
                 bookingViewModel.observeStudentBookings()
+                propertyViewModel.observeStudentProperties()
             }
 
             StudentDashboardScreen(
                 studentName = profile?.fullName ?: "Student",
-                isLoading = isLoading,
+                isLoading = isLoading || isPropertiesLoading,
+                properties = properties,
                 errorMessage = errorMessage,
                 onRetry = { authViewModel.loadStudentProfile() },
                 onSearchClick = { navController.navigate(StudentExplore) },
                 onBookingsClick = { navController.navigate(StudentBookings) },
+                onPropertyClick = { propertyId -> navController.navigate(StudentPropertyDetails(propertyId)) },
                 onInquiriesClick = { navController.navigate(StudentBedInquiries) },
                 onRentClick = { navController.navigate(StudentRentManagement) },
                 onProfileClick = { navController.navigate(StudentProfile) }
