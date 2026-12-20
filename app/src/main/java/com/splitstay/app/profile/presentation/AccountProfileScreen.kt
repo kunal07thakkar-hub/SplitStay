@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.activity.compose.BackHandler
 import android.app.Activity
 import androidx.compose.ui.platform.LocalContext
@@ -72,7 +73,8 @@ fun AccountProfileScreen(
     onPrivacyPolicy: () -> Unit,
     onTerms: () -> Unit,
     onLogout: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onRefresh: () -> Unit = {}
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var showLogoutConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -90,6 +92,9 @@ fun AccountProfileScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh profile")
+                    }
                     IconButton(onClick = { editing = true }) {
                         Icon(Icons.Default.Edit, contentDescription = "Edit profile")
                     }
