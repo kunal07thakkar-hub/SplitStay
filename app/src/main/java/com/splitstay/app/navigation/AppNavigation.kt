@@ -75,34 +75,34 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory())
 
     val authUiState by authViewModel.uiState.collectAsState()
+    var isRestoringSession by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
 
-    LaunchedEffect(authUiState) {
-        when (authUiState) {
-            AuthUiState.StudentProfileReady -> navController.navigate(StudentHome) {
-                popUpTo<Splash> { inclusive = true }
-                launchSingleTop = true
+    LaunchedEffect(isRestoringSession, authUiState) {
+        if (!isRestoringSession) return@LaunchedEffect
+        val destination: Any? = when (authUiState) {
+            AuthUiState.StudentProfileReady -> StudentHome
+            AuthUiState.OwnerKycRequired -> OwnerKycRequired
+            AuthUiState.OwnerPendingApproval -> OwnerPendingApproval
+            AuthUiState.OwnerProfileReady -> OwnerHome
+            AuthUiState.AdminReady -> AdminDashboard
+            AuthUiState.EmailVerificationRequired -> EmailVerification
+            is AuthUiState.Error -> RoleSelection
+            else -> null
+        }
+        if (destination != null) {
+            isRestoringSession = false
+            when (destination) {
+                StudentHome -> navController.navigate(StudentHome)
+                OwnerKycRequired -> navController.navigate(OwnerKycRequired)
+                OwnerPendingApproval -> navController.navigate(OwnerPendingApproval)
+                OwnerHome -> navController.navigate(OwnerHome)
+                AdminDashboard -> navController.navigate(AdminDashboard)
+                EmailVerification -> navController.navigate(EmailVerification)
+                else -> navController.navigate(RoleSelection)
             }
-            AuthUiState.OwnerKycRequired -> navController.navigate(OwnerKycRequired) {
-                popUpTo<Splash> { inclusive = true }
-                launchSingleTop = true
-            }
-            AuthUiState.OwnerPendingApproval -> navController.navigate(OwnerPendingApproval) {
-                popUpTo<Splash> { inclusive = true }
-                launchSingleTop = true
-            }
-            AuthUiState.OwnerProfileReady -> navController.navigate(OwnerHome) {
-                popUpTo<Splash> { inclusive = true }
-                launchSingleTop = true
-            }
-            AuthUiState.AdminReady -> navController.navigate(AdminDashboard) {
-                popUpTo<Splash> { inclusive = true }
-                launchSingleTop = true
-            }
-            AuthUiState.EmailVerificationRequired -> navController.navigate(EmailVerification) {
-                popUpTo<Splash> { inclusive = true }
-                launchSingleTop = true
-            }
-            else -> Unit
+            navController.popBackStack<Splash>(inclusive = true)
         }
     }
 
@@ -194,11 +194,8 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
                 internetAvailable = internetAvailable,
                 onContinue = {
                     if (firebaseAuth.currentUser != null) {
-                        authViewModel.restoreExistingSession {
-                            navController.navigate(RoleSelection) {
-                                popUpTo<Splash> { inclusive = true }
-                            }
-                        }
+                        isRestoringSession = true
+                        authViewModel.restoreExistingSession()
                     } else {
                         navController.navigate(RoleSelection) {
                             popUpTo<Splash> { inclusive = true }
