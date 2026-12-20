@@ -54,6 +54,7 @@ import com.splitstay.app.booking.data.PaymentAttempt
 import com.splitstay.app.booking.data.TokenPaymentAttemptStatus
 import com.splitstay.app.booking.data.TokenPaymentStatus
 import java.time.LocalDate
+import com.splitstay.app.util.displayDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -766,7 +767,7 @@ private fun OwnerBedInquiryCard(
             Text("Property: ${inquiry.propertyName.ifBlank { "Property" }}")
             Text("Room: ${inquiry.roomNumber.ifBlank { "Not specified" }}")
             Text("Bed: ${inquiry.bedNumber.ifBlank { "Not specified" }}")
-            Text("Preferred move-in: ${inquiry.requestedMoveInDate}")
+            Text("Preferred move-in: ${displayDate(inquiry.requestedMoveInDate)}")
             Text(
                 "Expected bed availability: " +
                         inquiry.expectedAvailableDate.ifBlank { "Not yet confirmed" }
@@ -943,7 +944,7 @@ private fun OwnerBookingCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "₹${booking.monthlyRent.toInt()} / month • Move-in ${booking.moveInDate.ifBlank { "Not recorded" }}",
+                "₹${booking.monthlyRent.toInt()} / month • Move-in ${booking.moveInDate.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Not recorded"}",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
@@ -984,11 +985,11 @@ private fun OwnerBookingCard(
                         booking.actualVacatedDate.isNotBlank())
             ) {
                 if (booking.requestedMoveOutDate.isNotBlank()) {
-                    Text("Requested move-out date: ${booking.requestedMoveOutDate}")
+                    Text("Requested move-out date: ${displayDate(booking.requestedMoveOutDate)}")
                 }
 
                 if (booking.approvedMoveOutDate.isNotBlank()) {
-                    Text("Approved move-out date: ${booking.approvedMoveOutDate}")
+                    Text("Approved move-out date: ${displayDate(booking.approvedMoveOutDate)}")
 
                     Text(
                         "Bed expected to be available from: " +
@@ -1040,7 +1041,7 @@ private fun OwnerBookingCard(
                     if (booking.requestedExtensionMoveOutDate.isNotBlank()) {
                         Text(
                             "Proposed extended move-out date: " +
-                                    booking.requestedExtensionMoveOutDate
+                                    displayDate(booking.requestedExtensionMoveOutDate)
                         )
                     }
 
@@ -1082,7 +1083,7 @@ private fun OwnerBookingCard(
                     if (booking.extensionRequestStatus == ExtensionRequestStatus.APPROVED.name) {
                         Text(
                             "Extension approved. New move-out date: " +
-                                    booking.approvedMoveOutDate,
+                                    displayDate(booking.approvedMoveOutDate),
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -1098,12 +1099,12 @@ private fun OwnerBookingCard(
 
                 if (booking.actualVacatedDate.isNotBlank()) {
                     Text(
-                        "Early vacancy confirmed on: ${booking.actualVacatedDate}",
+                        "Early vacancy confirmed on: ${displayDate(booking.actualVacatedDate)}",
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    Text("Bed availability date: ${booking.bedAvailableFrom}")
+                    Text("Bed availability date: ${displayDate(booking.bedAvailableFrom)}")
                 } else if (canConfirmEarlyVacancy) {
                     OutlinedButton(
                         onClick = onConfirmVacated,
