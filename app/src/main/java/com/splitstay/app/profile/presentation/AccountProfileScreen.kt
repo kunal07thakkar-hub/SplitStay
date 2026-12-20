@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -98,11 +99,15 @@ fun AccountProfileScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { insets ->
+        PullToRefreshBox(
+            isRefreshing = isLoadingOwnerUpi,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize().padding(insets)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(insets)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -202,6 +207,7 @@ fun AccountProfileScreen(
                 Text("  Log out")
             }
             Spacer(Modifier.height(20.dp))
+        }
         }
     }
 
