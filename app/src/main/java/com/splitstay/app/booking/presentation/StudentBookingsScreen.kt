@@ -205,7 +205,7 @@ fun StudentBookingsScreen(
                 )
                 DatePicker(state = moveOutPickerState)
                 Text(
-                    text = "Earliest allowed move-out date: $earliestDate",
+                    text = "Earliest allowed move-out date: ${displayDate(earliestDate.toString())}",
                     modifier = Modifier.padding(
                         start = 24.dp,
                         end = 24.dp,
