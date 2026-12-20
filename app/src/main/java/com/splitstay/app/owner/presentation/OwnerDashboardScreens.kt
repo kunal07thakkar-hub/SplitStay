@@ -32,11 +32,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private val OwnerBlue = Color(0xFF273469)
-private val OwnerBackground = Color(0xFFF7F6F2)
-private val OwnerText = Color(0xFF334155)
-private val OwnerGreen = Color(0xFF2F8F68)
-private val OwnerOrange = Color(0xFFE8A34A)
+private val OwnerBlue = Color(0xFF34405B)
+private val OwnerBackground = Color(0xFFF5F9FF)
+private val OwnerText = Color(0xFF28334A)
+private val OwnerGreen = Color(0xFF28785F)
+private val OwnerOrange = Color(0xFF9A6A25)
+
+private val PropertyAmenityOptions = listOf(
+    "Free Wi-Fi", "Late-night entry", "Car parking", "24×7 electricity",
+    "Laundry", "Cooking allowed", "Air conditioning", "24×7 water",
+    "Fridge", "Geyser", "Police verification", "CCTV",
+    "Two-wheeler parking", "Electricity included", "Temple nearby",
+    "Balcony", "Shop nearby", "RO water", "Washing machine"
+)
 
 // --------------------------------------------------
 // 1. OWNER DASHBOARD
@@ -118,35 +126,20 @@ fun OwnerDashboardScreen(
                     ) {
                         Column {
                             Text(
-                                "Hello, $ownerName 👋",
+                                "Hello, $ownerName",
                                 fontSize = 23.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = OwnerText
                             )
-                            Text(
-                                "Here's your property overview.",
-                                color = Color(0xFF64748B),
-                                fontSize = 13.sp
-                            )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(onClick = onNotificationsClick) {
-                                Icon(
-                                    Icons.Default.Notifications,
-                                    contentDescription = "Notifications",
-                                    tint = OwnerBlue,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                            IconButton(onClick = onProfileClick) {
-                                Icon(
-                                    Icons.Default.AccountCircle,
-                                    contentDescription = "Profile",
-                                    tint = OwnerBlue,
-                                    modifier = Modifier.size(34.dp)
-                                )
-                            }
+                        IconButton(onClick = onProfileClick) {
+                            Icon(
+                                Icons.Default.AccountCircle,
+                                contentDescription = "Profile",
+                                tint = OwnerBlue,
+                                modifier = Modifier.size(44.dp)
+                            )
                         }
                     }
                 }
@@ -592,7 +585,10 @@ fun OwnerAddPropertyScreen(
     var pincode by remember(initialProperty?.id) { mutableStateOf(initialProperty?.pincode.orEmpty()) }
     var description by remember(initialProperty?.id) { mutableStateOf(initialProperty?.description.orEmpty()) }
     var coverImageUrl by remember(initialProperty?.id) { mutableStateOf(initialProperty?.coverImageUrl.orEmpty()) }
-    var amenitiesText by remember(initialProperty?.id) { mutableStateOf(initialProperty?.amenities?.joinToString(", ").orEmpty()) }
+    var selectedAmenities by remember(initialProperty?.id) {
+        mutableStateOf(initialProperty?.amenities.orEmpty().toSet())
+    }
+    val amenityOptions = (PropertyAmenityOptions + initialProperty?.amenities.orEmpty()).distinct()
     var latitude by remember(initialProperty?.id) { mutableStateOf(initialProperty?.latitude ?: 0.0) }
     var longitude by remember(initialProperty?.id) { mutableStateOf(initialProperty?.longitude ?: 0.0) }
     var locationMessage by remember(initialProperty?.id) { mutableStateOf("") }
@@ -895,17 +891,41 @@ fun OwnerAddPropertyScreen(
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = OwnerBlue)
                 )
-                OutlinedTextField(
-                    value = amenitiesText,
-                    onValueChange = { amenitiesText = it },
-                    label = { Text("Amenities (comma separated)") },
-                    placeholder = { Text("Wi-Fi, AC, Meals, CCTV, Power backup") },
-                    supportingText = { Text("Only list facilities actually available at this property.") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 3,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = OwnerBlue)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Select available amenities", fontWeight = FontWeight.SemiBold, color = OwnerText)
+                Text(
+                    "${selectedAmenities.size} selected",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF64748B)
+                )
+                amenityOptions.chunked(3).forEach { amenityRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        amenityRow.forEach { amenity ->
+                            FilterChip(
+                                selected = amenity in selectedAmenities,
+                                onClick = {
+                                    selectedAmenities = if (amenity in selectedAmenities) {
+                                        selectedAmenities - amenity
+                                    } else {
+                                        selectedAmenities + amenity
+                                    }
+                                },
+                                label = { Text(amenity, maxLines = 2) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(3 - amenityRow.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                Text(
+                    "Select only facilities available at this property.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF64748B)
                 )
             }
 
@@ -965,11 +985,7 @@ fun OwnerAddPropertyScreen(
                                         description = description.trim(),
                                         monthlyRent = rentValue,
                                         coverImageUrl = coverImageUrl.trim(),
-                                        amenities = amenitiesText.split(",")
-                                            .map { it.trim() }
-                                            .filter { it.isNotBlank() }
-                                            .distinct()
-                                            .take(12),
+                                        amenities = selectedAmenities.toList().sorted().take(24),
                                         latitude = latitude,
                                         longitude = longitude
                                     )

@@ -60,6 +60,7 @@ fun NavGraphBuilder.studentNavGraph(
             )
         }
         composable<StudentHome> {
+            DashboardExitHandler()
             val profile by authViewModel.studentProfile.collectAsState()
             val isLoading by authViewModel.isStudentProfileLoading.collectAsState()
             val errorMessage by authViewModel.studentProfileError.collectAsState()

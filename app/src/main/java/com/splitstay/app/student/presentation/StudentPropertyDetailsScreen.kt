@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Card
@@ -165,11 +167,46 @@ fun StudentPropertyDetailsScreen(
                                 label = "Accommodation",
                                 value = property.genderPreference
                             )
-                            if (property.amenities.isNotEmpty()) {
-                                DetailRow(
-                                    label = "Amenities",
-                                    value = property.amenities.joinToString(" • ")
-                                )
+
+                        }
+
+                        if (property.amenities.isNotEmpty()) {
+                            DetailsSection(title = "Amenities") {
+                                property.amenities.chunked(3).forEach { amenityRow ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        amenityRow.forEach { amenity ->
+                                            Column(
+                                                modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                                            ) {
+                                                androidx.compose.material3.Surface(
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    color = MaterialTheme.colorScheme.primaryContainer
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Default.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        modifier = Modifier.padding(11.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    amenity,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                        repeat(3 - amenityRow.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
                             }
                         }
 

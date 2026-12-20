@@ -63,6 +63,7 @@ fun NavGraphBuilder.ownerNavGraph(
             )
         }
         composable<OwnerHome> {
+            DashboardExitHandler()
             val profile by authViewModel.ownerProfile.collectAsState()
             val isProfileLoading by authViewModel.isOwnerProfileLoading.collectAsState()
             val profileError by authViewModel.ownerProfileError.collectAsState()

@@ -420,11 +420,44 @@ describe("SplitStay owner property editing security", () => {
         const db = ownerContext().firestore();
         await assertSucceeds(updateDoc(doc(db, propertyDocPath), {
             coverImageUrl: "https://images.example.com/pg-front.jpg",
-            amenities: ["Wi-Fi", "AC", "Meals", "CCTV"],
+            amenities: [
+                "Free Wi-Fi", "Late-night entry", "Car parking", "24×7 electricity",
+                "Laundry", "Cooking allowed", "Air conditioning", "24×7 water",
+                "Fridge", "Geyser", "Police verification", "CCTV",
+                "Two-wheeler parking", "Electricity included", "Temple nearby",
+                "Balcony", "Shop nearby", "RO water", "Washing machine"
+            ],
             latitude: 23.0225,
             longitude: 72.5714
         }));
     });
+    it("allows an approved owner to create a property with all 19 selectable amenities", async () => {
+        await seedProperty();
+        const db = ownerContext().firestore();
+        await assertSucceeds(setDoc(doc(db, "properties/property-with-amenities"), {
+            ownerUid: OWNER_ID,
+            propertyName: "Amenity Test PG",
+            propertyType: "PG",
+            genderPreference: "Unisex",
+            address: "12 Main Road",
+            city: "Ahmedabad",
+            pincode: "380001",
+            description: "Test property",
+            monthlyRent: 7000,
+            coverImageUrl: "",
+            amenities: [
+                "Free Wi-Fi", "Late-night entry", "Car parking", "24×7 electricity",
+                "Laundry", "Cooking allowed", "Air conditioning", "24×7 water",
+                "Fridge", "Geyser", "Police verification", "CCTV",
+                "Two-wheeler parking", "Electricity included", "Temple nearby",
+                "Balcony", "Shop nearby", "RO water", "Washing machine"
+            ],
+            latitude: 23.0225,
+            longitude: 72.5714,
+            createdAt: Timestamp.now()
+        }));
+    });
+
 
     it("rejects insecure cover-photo URLs and oversized amenities lists", async () => {
         await seedProperty();
@@ -433,7 +466,7 @@ describe("SplitStay owner property editing security", () => {
             coverImageUrl: "http://images.example.com/pg-front.jpg"
         }));
         await assertFails(updateDoc(doc(db, propertyDocPath), {
-            amenities: Array.from({ length: 13 }, (_, index) => "Amenity " + index)
+            amenities: Array.from({ length: 25 }, (_, index) => "Amenity " + index)
         }));
         await assertFails(updateDoc(doc(db, propertyDocPath), {
             latitude: 120.0,

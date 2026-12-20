@@ -25,9 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val StudentBlue = Color(0xFF273469)
-private val StudentBackground = Color(0xFFF7F6F2)
-private val StudentText = Color(0xFF30364A)
+private val StudentBlue = Color(0xFF34405B)
+private val StudentBackground = Color(0xFFF5F9FF)
+private val StudentText = Color(0xFF28334A)
 private val StudentSecondary = Color(0xFF687086)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,23 +69,21 @@ fun StudentDashboardScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (studentName.isBlank()) "Hello, Student 👋" else "Hello, $studentName 👋",
+                            text = if (studentName.isBlank()) "Hello, Student" else "Hello, $studentName",
                             fontSize = 23.sp,
                             fontWeight = FontWeight.Bold,
                             color = StudentText
                         )
                         Text("Find a place that feels like home.", color = StudentSecondary, fontSize = 13.sp)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(shape = CircleShape, color = Color(0xFFE5E8F2), modifier = Modifier.size(46.dp)) {
-                            IconButton(onClick = onNotificationsClick) {
-                                Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = StudentBlue)
-                            }
-                        }
-                        Surface(shape = CircleShape, color = Color(0xFFE5E8F2), modifier = Modifier.size(46.dp)) {
-                            IconButton(onClick = onProfileClick) {
-                                Icon(Icons.Default.Person, contentDescription = "Profile", tint = StudentBlue)
-                            }
+                    Surface(shape = CircleShape, color = Color(0xFFDCEEFF), modifier = Modifier.size(50.dp)) {
+                        IconButton(onClick = onProfileClick) {
+                            Icon(
+                                Icons.Default.Person,
+                                contentDescription = "Profile",
+                                tint = StudentBlue,
+                                modifier = Modifier.size(34.dp)
+                            )
                         }
                     }
                 }

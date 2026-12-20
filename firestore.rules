@@ -1352,7 +1352,7 @@ function validBedRelease(propertyId, roomId, bedId) {
           || request.resource.data.coverImageUrl.matches("^https://.*"))
         && (!request.resource.data.keys().hasAny(["amenities"])
           || (request.resource.data.amenities is list
-            && request.resource.data.amenities.size() <= 12))
+            && request.resource.data.amenities.size() <= 24))
         && request.resource.data.latitude is number
         && request.resource.data.latitude >= -90
         && request.resource.data.latitude <= 90
@@ -1376,7 +1376,7 @@ function validBedRelease(propertyId, roomId, bedId) {
           || request.resource.data.coverImageUrl.matches("^https://.*"))
         && (!request.resource.data.keys().hasAny(["amenities"])
           || (request.resource.data.amenities is list
-            && request.resource.data.amenities.size() <= 12))
+            && request.resource.data.amenities.size() <= 24))
         && (!request.resource.data.keys().hasAny(["latitude"])
           || (request.resource.data.latitude is number
             && request.resource.data.latitude >= -90
