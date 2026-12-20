@@ -26,6 +26,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitstay.app.ui.theme.ArcticBlue
+import com.splitstay.app.ui.theme.BedLocked
+import com.splitstay.app.ui.theme.CoolMint
+import com.splitstay.app.ui.theme.SecondaryText
+import com.splitstay.app.ui.theme.SoftCoral
+import com.splitstay.app.ui.theme.SoftAmber
+import com.splitstay.app.ui.theme.MutedGreen
+import com.splitstay.app.ui.theme.SlateText
+import com.splitstay.app.ui.theme.BrandIndigoDark
+import com.splitstay.app.ui.theme.AppBackground
 import com.splitstay.app.property.data.PropertyListing
 import com.splitstay.app.property.data.PropertyDraft
 import kotlinx.coroutines.Dispatchers
@@ -33,11 +42,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private val OwnerBlue = Color(0xFF34405B)
-private val OwnerBackground = Color(0xFFF5F9FF)
-private val OwnerText = Color(0xFF28334A)
-private val OwnerGreen = Color(0xFF28785F)
-private val OwnerOrange = Color(0xFF9A6A25)
+private val OwnerBlue = BrandIndigoDark
+private val OwnerBackground = AppBackground
+private val OwnerText = SlateText
+private val OwnerGreen = MutedGreen
+private val OwnerOrange = SoftAmber
 
 private val PropertyAmenityOptions = listOf(
     "Free Wi-Fi", "Late-night entry", "Car parking", "24×7 electricity",
@@ -94,7 +103,7 @@ fun OwnerDashboardScreen(
                     item {
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = Color(0xFFFFE4E1)
+                                containerColor = SoftCoral
                             ),
                             shape = RoundedCornerShape(14.dp)
                         ) {
@@ -107,7 +116,7 @@ fun OwnerDashboardScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     errorMessage,
-                                    color = Color(0xFF64748B),
+                                    color = SecondaryText,
                                     fontSize = 13.sp
                                 )
                                 TextButton(onClick = onRetry) {
@@ -152,7 +161,7 @@ fun OwnerDashboardScreen(
                 item {
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFFE5E8F2)
+                            containerColor = ArcticBlue
                         ),
                         shape = RoundedCornerShape(18.dp)
                     ) {
@@ -309,7 +318,7 @@ fun OwnerMyPropertiesScreen(
                         )
                         Text(
                             errorMessage,
-                            color = Color(0xFF64748B),
+                            color = SecondaryText,
                             fontSize = 13.sp
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -347,7 +356,7 @@ fun OwnerMyPropertiesScreen(
                         )
                         Text(
                             "Add your first PG, hostel or apartment to get started.",
-                            color = Color(0xFF64748B),
+                            color = SecondaryText,
                             fontSize = 14.sp
                         )
                         Spacer(modifier = Modifier.height(18.dp))
@@ -426,12 +435,12 @@ private fun PropertyListingCard(property: PropertyListing, onEdit: () -> Unit) {
                 }
 
                 Surface(
-                    color = Color(0xFFDCFCE7),
+                    color = CoolMint,
                     shape = RoundedCornerShape(50)
                 ) {
                     Text(
                         "Listed",
-                        color = Color(0xFF15803D),
+                        color = MutedGreen,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(
@@ -448,14 +457,14 @@ private fun PropertyListingCard(property: PropertyListing, onEdit: () -> Unit) {
                 Icon(
                     Icons.Default.LocationOn,
                     contentDescription = null,
-                    tint = Color(0xFF64748B),
+                    tint = SecondaryText,
                     modifier = Modifier.size(17.dp)
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     "${property.address}, ${property.city} - ${property.pincode}",
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B)
+                    color = SecondaryText
                 )
             }
 
@@ -464,7 +473,7 @@ private fun PropertyListingCard(property: PropertyListing, onEdit: () -> Unit) {
                 Text(
                     property.amenities.take(5).joinToString(" • "),
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B)
+                    color = SecondaryText
                 )
             }
 
@@ -490,7 +499,7 @@ private fun PropertyListingCard(property: PropertyListing, onEdit: () -> Unit) {
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 12.dp),
-                color = Color(0xFFE2E8F0)
+                color = ArcticBlue
             )
 
             Row(
@@ -500,7 +509,7 @@ private fun PropertyListingCard(property: PropertyListing, onEdit: () -> Unit) {
             ) {
                 Text(
                     "Monthly rent",
-                    color = Color(0xFF64748B),
+                    color = SecondaryText,
                     fontSize = 12.sp
                 )
                 Text(
@@ -580,12 +589,12 @@ fun OwnerAddPropertyScreen(
                 Text(
                     if (initialProperty == null) "Enter your property details" else "Update your property details",
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B)
+                    color = SecondaryText
                 )
             }
         }
 
-        HorizontalDivider(color = Color(0xFFE2E8F0))
+        HorizontalDivider(color = ArcticBlue)
 
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -745,7 +754,7 @@ fun OwnerAddPropertyScreen(
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE5E8F2)),
+                    colors = CardDefaults.cardColors(containerColor = ArcticBlue),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -846,7 +855,7 @@ fun OwnerAddPropertyScreen(
                 Text(
                     "${selectedAmenities.size} selected",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF64748B)
+                    color = SecondaryText
                 )
                 amenityOptions.chunked(3).forEach { amenityRow ->
                     Row(
@@ -875,7 +884,7 @@ fun OwnerAddPropertyScreen(
                 Text(
                     "Select only facilities available at this property.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF64748B)
+                    color = SecondaryText
                 )
             }
 
@@ -1065,7 +1074,7 @@ private fun EmptyManagementState(
         Text(
             message,
             fontSize = 13.sp,
-            color = Color(0xFF64748B)
+            color = SecondaryText
         )
     }
 }
@@ -1105,7 +1114,7 @@ private fun OwnerStatCard(
             Text(
                 title,
                 fontSize = 12.sp,
-                color = Color(0xFF64748B)
+                color = SecondaryText
             )
         }
     }
@@ -1136,7 +1145,7 @@ private fun OwnerActionItem(
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFEAF4FF)
+                color = ArcticBlue
             ) {
                 Icon(
                     icon,
@@ -1157,14 +1166,14 @@ private fun OwnerActionItem(
                 )
                 Text(
                     subtitle,
-                    color = Color(0xFF64748B),
+                    color = SecondaryText,
                     fontSize = 11.sp
                 )
             }
             Icon(
                 Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color(0xFF94A3B8)
+                tint = SecondaryText
             )
         }
     }
@@ -1206,8 +1215,8 @@ private fun StatusChip(status: String) {
     val chipColor = when (status.uppercase()) {
         "AVAILABLE" -> OwnerGreen
         "NOTICE" -> OwnerOrange
-        "LOCKED" -> Color(0xFFF97316)
-        "OCCUPIED" -> Color(0xFF94A3B8)
+        "LOCKED" -> BedLocked
+        "OCCUPIED" -> SecondaryText
         else -> OwnerBlue
     }
 
