@@ -103,7 +103,10 @@ fun NavGraphBuilder.ownerNavGraph(
                 onBookingsClick = { navController.navigate(OwnerBookingRequests) },
                 onBedsClick = { navController.navigate(OwnerRoomBedManagement) },
                 onEarningsClick = { navController.navigate(OwnerRentManagement) },
-                onStudentsClick = { navController.navigate(OwnerRentManagement) },
+                onStudentsClick = {
+                    navController.currentBackStackEntry?.savedStateHandle?.set("ownerRentInitialView", "Residents")
+                    navController.navigate(OwnerRentManagement)
+                },
                 onProfileClick = { navController.navigate(OwnerProfile) },
                 onBackClick = { requestDashboardExit?.invoke() },
             )
@@ -214,11 +217,21 @@ fun NavGraphBuilder.ownerNavGraph(
 
         composable<OwnerRentManagement> {
             val bookingState by bookingViewModel.uiState.collectAsState()
-            LaunchedEffect(Unit) { bookingViewModel.observeOwnerBookings() }
+            val initialView = navController.previousBackStackEntry
+                ?.savedStateHandle
+                ?.get<String>("ownerRentInitialView")
+                ?: "Payments"
+            navController.previousBackStackEntry
+                ?.savedStateHandle
+                ?.remove<String>("ownerRentInitialView")
+            LaunchedEffect(Unit) {
+                bookingViewModel.observeOwnerBookings()
+            }
             OwnerRentManagementScreen(
                 viewModel = rentViewModel,
                 bookings = bookingState.bookings,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                initialView = initialView
             )
         }
     }
