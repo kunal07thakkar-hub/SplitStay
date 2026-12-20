@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,7 +89,7 @@ fun AdminReviewDashboardScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(Modifier.padding(18.dp)) {
                         Text(item.propertyName, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = AdminText)
@@ -120,7 +121,7 @@ fun AdminReviewDashboardScreen(
                         Button(
                             onClick = { onApprove(item.ownerId) },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
                             Text("Approve owner")
                         }
