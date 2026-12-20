@@ -506,7 +506,7 @@ class AuthViewModel(
             try {
                 val user = repository.refreshCurrentUser()
                 if (user == null) {
-                    _uiState.value = AuthUiState.Idle
+                    _uiState.value = AuthUiState.Error("No signed-in account was found.")
                     return@launch
                 }
                 if (!user.isEmailVerified) {
