@@ -993,7 +993,7 @@ private fun BedInquiryCard(
                 style = MaterialTheme.typography.titleSmall
             )
 
-            Text("Preferred move-in: ${inquiry.requestedMoveInDate}")
+            Text("Preferred move-in: ${displayDate(inquiry.requestedMoveInDate)}")
             Text(
                 "Expected bed availability: " +
                         inquiry.expectedAvailableDate.takeIf { it.isNotBlank() }?.let(::displayDate) ?: "Not yet confirmed"
