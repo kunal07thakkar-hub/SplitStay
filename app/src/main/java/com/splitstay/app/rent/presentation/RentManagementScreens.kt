@@ -350,7 +350,7 @@ fun OwnerRentManagementScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Rent Management") },
+                title = { Text("Earnings & Rent") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -535,6 +535,18 @@ private fun OwnerResidentSummaryCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text("Monthly rent: ${rupees(booking.monthlyRent)}", fontWeight = FontWeight.Medium)
+            if (booking.moveInDate.isNotBlank()) {
+                Text("Move-in: ${displayDate(booking.moveInDate)}", style = MaterialTheme.typography.bodySmall)
+            }
+            if (booking.approvedMoveOutDate.isNotBlank()) {
+                Text("Move-out: ${displayDate(booking.approvedMoveOutDate)}", style = MaterialTheme.typography.bodySmall)
+            }
+            if (booking.studentPhone.isNotBlank()) {
+                Text("Phone: ${booking.studentPhone}", style = MaterialTheme.typography.bodySmall)
+            }
+            if (booking.studentEmail.isNotBlank()) {
+                Text("Email: ${booking.studentEmail}", style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
