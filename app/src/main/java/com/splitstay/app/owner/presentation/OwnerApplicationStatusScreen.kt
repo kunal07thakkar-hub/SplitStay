@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitstay.app.kyc.data.KycApplication
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerApplicationStatusScreen(
     application: KycApplication,
