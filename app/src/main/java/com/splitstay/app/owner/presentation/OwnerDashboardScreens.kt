@@ -137,9 +137,6 @@ fun OwnerDashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Hello, $ownerName",
@@ -149,16 +146,13 @@ fun OwnerDashboardScreen(
                             )
                         }
 
-                        IconButton(onClick = onRetry) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh dashboard", tint = OwnerBlue)
-                        }
-                        Surface(shape = CircleShape, color = ArcticBlue, modifier = Modifier.size(58.dp)) {
+                        Surface(shape = CircleShape, color = ArcticBlue, modifier = Modifier.size(44.dp)) {
                             IconButton(onClick = onProfileClick) {
                                 Icon(
                                     Icons.Default.AccountCircle,
                                     contentDescription = "Profile",
                                     tint = OwnerBlue,
-                                    modifier = Modifier.size(48.dp)
+                                    modifier = Modifier.size(28.dp)
                                 )
                             }
                         }
@@ -184,6 +178,12 @@ fun OwnerDashboardScreen(
 
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            "Quick Management",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OwnerText
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OwnerStatCard(
                                 "Properties",
