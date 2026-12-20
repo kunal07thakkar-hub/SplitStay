@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -396,12 +397,19 @@ private fun ProfileValue(label: String, value: String) {
  * Hardware/gesture Back must exit the activity instead of revealing role selection.
  */
 @Composable
-fun DashboardExitHandler() {
+fun DashboardExitHandler(
+    onExitRequestAvailable: ((() -> Unit) -> Unit)? = null
+) {
     var showExitDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val requestExit = remember { { showExitDialog = true } }
+
+    SideEffect {
+        onExitRequestAvailable?.invoke(requestExit)
+    }
 
     BackHandler(enabled = true) {
-        showExitDialog = true
+        requestExit()
     }
 
     if (showExitDialog) {
