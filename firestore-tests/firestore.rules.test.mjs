@@ -420,7 +420,9 @@ describe("SplitStay owner property editing security", () => {
         const db = ownerContext().firestore();
         await assertSucceeds(updateDoc(doc(db, propertyDocPath), {
             coverImageUrl: "https://images.example.com/pg-front.jpg",
-            amenities: ["Wi-Fi", "AC", "Meals", "CCTV"]
+            amenities: ["Wi-Fi", "AC", "Meals", "CCTV"],
+            latitude: 23.0225,
+            longitude: 72.5714
         }));
     });
 
@@ -432,6 +434,14 @@ describe("SplitStay owner property editing security", () => {
         }));
         await assertFails(updateDoc(doc(db, propertyDocPath), {
             amenities: Array.from({ length: 13 }, (_, index) => "Amenity " + index)
+        }));
+        await assertFails(updateDoc(doc(db, propertyDocPath), {
+            latitude: 120.0,
+            longitude: 72.5714
+        }));
+        await assertFails(updateDoc(doc(db, propertyDocPath), {
+            latitude: 23.0225,
+            longitude: -200.0
         }));
     });
 
