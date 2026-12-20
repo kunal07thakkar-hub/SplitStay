@@ -69,6 +69,10 @@ fun OwnerDashboardScreen(
     ownerName: String = "Property Owner",
     propertyName: String = "",
     propertyCount: Int = 0,
+    occupiedBedCount: Int = 0,
+    availableBedCount: Int = 0,
+    newRequestCount: Int = 0,
+    totalEarnings: Double = 0.0,
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
@@ -174,6 +178,56 @@ fun OwnerDashboardScreen(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp)
                             )
                         }
+                    }
+                }
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            "Overview",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OwnerText
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OwnerStatCard(
+                                "Occupied beds",
+                                occupiedBedCount.toString(),
+                                Icons.Default.Bed,
+                                Modifier.weight(1f),
+                                onBedsClick
+                            )
+                            OwnerStatCard(
+                                "Available beds",
+                                availableBedCount.toString(),
+                                Icons.Default.BedroomParent,
+                                Modifier.weight(1f),
+                                onBedsClick
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OwnerStatCard(
+                                "Properties",
+                                propertyCount.toString(),
+                                Icons.Default.Apartment,
+                                Modifier.weight(1f),
+                                onPropertiesClick
+                            )
+                            OwnerStatCard(
+                                "New requests",
+                                newRequestCount.toString(),
+                                Icons.Default.Bookmark,
+                                Modifier.weight(1f),
+                                onBookingsClick
+                            )
+                        }
+                        OwnerStatCard(
+                            "Total earnings",
+                            "₹" + String.format(Locale("en", "IN"), "%,.0f", totalEarnings),
+                            Icons.Default.AccountBalanceWallet,
+                            Modifier.fillMaxWidth(),
+                            onEarningsClick
+                        )
                     }
                 }
 
