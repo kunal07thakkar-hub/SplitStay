@@ -24,6 +24,10 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitstay.app.ui.theme.ArcticBlue
+import com.splitstay.app.ui.theme.Lavender
+import com.splitstay.app.ui.theme.CoolMint
+import com.splitstay.app.ui.theme.SkyBlue
 
 private val StudentBlue = Color(0xFF34405B)
 private val StudentBackground = Color(0xFFF5F9FF)
@@ -44,8 +48,7 @@ fun StudentDashboardScreen(
     onBookingsClick: () -> Unit = {},
     onInquiriesClick: () -> Unit = {},
     onRentClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val activeBookings = bookings.filter {
@@ -76,7 +79,10 @@ fun StudentDashboardScreen(
                         )
                         Text("Find a place that feels like home.", color = StudentSecondary, fontSize = 13.sp)
                     }
-                    Surface(shape = CircleShape, color = Color(0xFFDCEEFF), modifier = Modifier.size(50.dp)) {
+                    IconButton(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh dashboard", tint = StudentBlue)
+                    }
+                    Surface(shape = CircleShape, color = ArcticBlue, modifier = Modifier.size(56.dp)) {
                         IconButton(onClick = onProfileClick) {
                             Icon(
                                 Icons.Default.Person,
@@ -125,10 +131,10 @@ fun StudentDashboardScreen(
                 Text("Explore by category", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = StudentText)
                 Spacer(modifier = Modifier.height(14.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { CategoryCard("Boys PG", Icons.Default.Male, Color(0xFFE5E8F2), onSearchClick) }
-                    item { CategoryCard("Girls PG", Icons.Default.Female, Color(0xFFECEDEf), onSearchClick) }
-                    item { CategoryCard("Hostels", Icons.Default.Apartment, Color(0xFFE3F0E9), onSearchClick) }
-                    item { CategoryCard("Shared Rooms", Icons.Default.Bed, Color(0xFFFFF0D9), onSearchClick) }
+                    item { CategoryCard("Boys PG", Icons.Default.Male, ArcticBlue, onSearchClick) }
+                    item { CategoryCard("Girls PG", Icons.Default.Female, Lavender, onSearchClick) }
+                    item { CategoryCard("Hostels", Icons.Default.Apartment, CoolMint, onSearchClick) }
+                    item { CategoryCard("Shared Rooms", Icons.Default.Bed, SkyBlue, onSearchClick) }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
                 DashboardActionCard(
@@ -192,7 +198,7 @@ private fun DashboardActionCard(icon: ImageVector, title: String, description: S
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFE5E8F2))
+        colors = CardDefaults.cardColors(containerColor = ArcticBlue)
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = StudentBlue, modifier = Modifier.size(30.dp))
