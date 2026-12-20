@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitstay.app.kyc.data.KycApplication
 
-@Composable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminReviewDashboardScreen(
@@ -176,6 +175,7 @@ fun AdminReviewDashboardScreen(
             }
         )
     }
+    }
 }
 
 @Composable
@@ -187,5 +187,4 @@ private fun Detail(label: String, value: String) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(0.9f))
         Text(value.ifBlank { "—" }, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, modifier = Modifier.weight(1.1f))
     }
-    }
-}}
+}
