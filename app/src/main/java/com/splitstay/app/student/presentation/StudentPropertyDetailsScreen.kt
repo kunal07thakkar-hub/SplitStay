@@ -181,7 +181,7 @@ fun StudentPropertyDetailsScreen(
 
                         if (property.amenities.isNotEmpty()) {
                             DetailsSection(title = "Amenities") {
-                                property.amenities.chunked(3).forEach { amenityRow ->
+                                property.amenities.chunked(4).forEach { amenityRow ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -211,7 +211,7 @@ fun StudentPropertyDetailsScreen(
                                                 )
                                             }
                                         }
-                                        repeat(3 - amenityRow.size) {
+                                        repeat(4 - amenityRow.size) {
                                             Spacer(modifier = Modifier.weight(1f))
                                         }
                                     }
