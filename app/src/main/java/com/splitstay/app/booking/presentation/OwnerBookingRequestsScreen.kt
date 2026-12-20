@@ -129,14 +129,7 @@ fun OwnerBookingRequestsScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = {
-                        viewModel.observeOwnerBookings()
-                        viewModel.observeOwnerBedInquiries()
-                    }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
+                actions = {}
             )
         }
     ) { paddingValues ->
