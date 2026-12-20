@@ -607,13 +607,6 @@ class AuthViewModel(
         }
     }
 
-    fun signOut() {
-        stopProfileObservers()
-        repository.signOut()
-        _registrationDraft.value = null
-        _uiState.value = AuthUiState.Idle
-    }
-
     fun resetState() {
         _uiState.value = AuthUiState.Idle
     }
