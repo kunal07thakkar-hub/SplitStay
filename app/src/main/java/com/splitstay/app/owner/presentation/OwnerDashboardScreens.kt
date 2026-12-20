@@ -73,7 +73,8 @@ fun OwnerDashboardScreen(
     onBookingsClick: () -> Unit = {},
     onBedsClick: () -> Unit = {},
     onEarningsClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {},
+    onBackClick: () -> Unit = {}
 ) {
     PullToRefreshBox(
         isRefreshing = isLoading,
@@ -133,7 +134,10 @@ fun OwnerDashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        IconButton(onClick = onBackClick) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Hello, $ownerName",
                                 fontSize = 23.sp,
