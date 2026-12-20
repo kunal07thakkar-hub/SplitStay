@@ -268,11 +268,6 @@ fun OwnerRoomBedManagementScreen(
                             style = MaterialTheme.typography.titleLarge
                         )
 
-                        Text(
-                            "Select the property whose rooms and beds you want to manage.",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-
                         if (propertiesLoading) {
                             CircularProgressIndicator()
                         } else if (propertiesError != null) {
