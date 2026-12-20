@@ -217,13 +217,12 @@ fun NavGraphBuilder.ownerNavGraph(
 
         composable<OwnerRentManagement> {
             val bookingState by bookingViewModel.uiState.collectAsState()
-            val initialView = navController.previousBackStackEntry
-                ?.savedStateHandle
-                ?.get<String>("ownerRentInitialView")
-                ?: "Payments"
-            navController.previousBackStackEntry
-                ?.savedStateHandle
-                ?.remove<String>("ownerRentInitialView")
+            val initialView = remember {
+                val handle = navController.previousBackStackEntry?.savedStateHandle
+                val requestedView = handle?.get<String>("ownerRentInitialView") ?: "Payments"
+                handle?.remove<String>("ownerRentInitialView")
+                requestedView
+            }
             LaunchedEffect(Unit) {
                 bookingViewModel.observeOwnerBookings()
             }
