@@ -46,6 +46,7 @@ import com.splitstay.app.booking.data.BedInquiryStatus
 import com.splitstay.app.booking.data.Booking
 import com.splitstay.app.booking.data.BookingStatus
 import com.splitstay.app.util.displayDate
+import com.splitstay.app.util.displayDateTime
 import com.splitstay.app.booking.data.ExtensionRequestStatus
 import com.splitstay.app.booking.data.MoveOutRequestStatus
 import com.splitstay.app.booking.data.TokenPaymentStatus
@@ -58,7 +59,6 @@ import com.splitstay.app.room.data.Room
 import com.splitstay.app.room.data.RoomDraft
 import java.time.LocalDate
 import com.google.firebase.Timestamp
-import java.text.SimpleDateFormat
 import java.util.Locale
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -671,10 +671,7 @@ private enum class BedManagementSection {
 private fun formatFirestoreTimestamp(timestamp: Timestamp?): String {
     if (timestamp == null) return "Not set"
 
-    return SimpleDateFormat(
-        "dd MMM yyyy, hh:mm a",
-        Locale.getDefault()
-    ).format(timestamp.toDate())
+    return displayDateTime(timestamp.toDate())
 }
 @Composable
 private fun AwaitingTokenPaymentCard(booking: Booking) {
