@@ -74,6 +74,38 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
     )
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory())
 
+    val authUiState by authViewModel.uiState.collectAsState()
+
+    LaunchedEffect(authUiState) {
+        when (authUiState) {
+            AuthUiState.StudentProfileReady -> navController.navigate(StudentHome) {
+                popUpTo<Splash> { inclusive = true }
+                launchSingleTop = true
+            }
+            AuthUiState.OwnerKycRequired -> navController.navigate(OwnerKycRequired) {
+                popUpTo<Splash> { inclusive = true }
+                launchSingleTop = true
+            }
+            AuthUiState.OwnerPendingApproval -> navController.navigate(OwnerPendingApproval) {
+                popUpTo<Splash> { inclusive = true }
+                launchSingleTop = true
+            }
+            AuthUiState.OwnerProfileReady -> navController.navigate(OwnerHome) {
+                popUpTo<Splash> { inclusive = true }
+                launchSingleTop = true
+            }
+            AuthUiState.AdminReady -> navController.navigate(AdminDashboard) {
+                popUpTo<Splash> { inclusive = true }
+                launchSingleTop = true
+            }
+            AuthUiState.EmailVerificationRequired -> navController.navigate(EmailVerification) {
+                popUpTo<Splash> { inclusive = true }
+                launchSingleTop = true
+            }
+            else -> Unit
+        }
+    }
+
     val logoutAction: () -> Unit = {
         authViewModel.signOut()
         val restartIntent = Intent(context, com.splitstay.app.MainActivity::class.java).apply {
@@ -161,8 +193,12 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             SplitStaySplashScreen(
                 internetAvailable = internetAvailable,
                 onContinue = {
-                    navController.navigate(RoleSelection) {
-                        popUpTo<Splash> { inclusive = true }
+                    if (firebaseAuth.currentUser != null) {
+                        authViewModel.restoreExistingSession()
+                    } else {
+                        navController.navigate(RoleSelection) {
+                            popUpTo<Splash> { inclusive = true }
+                        }
                     }
                 }
             )
