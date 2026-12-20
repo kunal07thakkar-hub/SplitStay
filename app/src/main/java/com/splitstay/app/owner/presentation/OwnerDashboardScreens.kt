@@ -76,6 +76,7 @@ fun OwnerDashboardScreen(
     onBookingsClick: () -> Unit = {},
     onBedsClick: () -> Unit = {},
     onEarningsClick: () -> Unit = {},
+    onStudentsClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onBackClick: () -> Unit = {}
 ) {
@@ -216,6 +217,17 @@ fun OwnerDashboardScreen(
                                 Modifier.weight(1f),
                                 onEarningsClick
                             )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OwnerStatCard(
+                                "Active students",
+                                "Manage",
+                                Icons.Default.Groups,
+                                Modifier.weight(1f),
+                                onStudentsClick
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
