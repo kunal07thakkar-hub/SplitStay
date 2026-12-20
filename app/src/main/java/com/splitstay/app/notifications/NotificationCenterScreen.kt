@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
@@ -36,7 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,8 +115,6 @@ fun NotificationCenterScreen(
                     ) {
                         Text("No notifications yet", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Booking, payment and property updates will appear here.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -155,7 +153,7 @@ fun NotificationCenterScreen(
                                     Text(notification.body, style = MaterialTheme.typography.bodyMedium)
                                     notification.createdAt?.let {
                                         Text(
-                                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                                            SimpleDateFormat("dd-MM-yyyy, hh:mm a", Locale.getDefault())
                                                 .format(it.toDate()),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
