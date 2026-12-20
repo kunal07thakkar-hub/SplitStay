@@ -211,11 +211,7 @@ fun BedInquiryChatScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { retryKey++ }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh chat")
-                    }
-                }
+                actions = {}
             )
         }
     ) { paddingValues ->
