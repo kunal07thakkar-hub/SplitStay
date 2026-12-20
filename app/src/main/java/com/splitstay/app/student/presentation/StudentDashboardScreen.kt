@@ -85,9 +85,6 @@ fun StudentDashboardScreen(
                         )
                         Text("Find a place that feels like home.", color = StudentSecondary, fontSize = 13.sp)
                     }
-                    IconButton(onClick = onRetry) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh dashboard", tint = StudentBlue)
-                    }
                     Surface(shape = CircleShape, color = ArcticBlue, modifier = Modifier.size(56.dp)) {
                         IconButton(onClick = onProfileClick) {
                             Icon(
