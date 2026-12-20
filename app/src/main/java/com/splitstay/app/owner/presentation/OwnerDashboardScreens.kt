@@ -54,7 +54,9 @@ private val PropertyAmenityOptions = listOf(
     "Laundry", "Cooking allowed", "Air conditioning", "24×7 water",
     "Fridge", "Geyser", "Police verification", "CCTV",
     "Two-wheeler parking", "Electricity included", "Temple nearby",
-    "Balcony", "Shop nearby", "RO water", "Washing machine"
+    "Balcony", "Shop nearby", "RO water", "Washing machine",
+    "Study table", "Wardrobe / locker", "Housekeeping", "Common lounge",
+    "Fire safety"
 )
 
 // --------------------------------------------------
@@ -865,12 +867,16 @@ fun OwnerAddPropertyScreen(
                         amenityRow.forEach { amenity ->
                             FilterChip(
                                 selected = amenity in selectedAmenities,
+                                enabled = amenity in selectedAmenities || selectedAmenities.size < 24,
                                 onClick = {
                                     selectedAmenities = if (amenity in selectedAmenities) {
                                         selectedAmenities - amenity
-                                    } else {
+                                    } else if (selectedAmenities.size < 24) {
                                         selectedAmenities + amenity
+                                    } else {
+                                        selectedAmenities
                                     }
+                                    validationError = null
                                 },
                                 label = { Text(amenity, maxLines = 2) },
                                 modifier = Modifier.weight(1f)
@@ -924,6 +930,12 @@ fun OwnerAddPropertyScreen(
                             }
                             pincode.length != 6 -> {
                                 validationError = "Please enter a valid 6-digit PIN code."
+                            }
+                            selectedAmenities.isEmpty() -> {
+                                validationError = "Select at least 1 available amenity."
+                            }
+                            selectedAmenities.size > 24 -> {
+                                validationError = "Select no more than 24 amenities."
                             }
                             rentValue == null || rentValue <= 0.0 -> {
                                 validationError = "Please enter a valid monthly rent."
