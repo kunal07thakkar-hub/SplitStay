@@ -93,14 +93,7 @@ fun AccountProfileScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh profile")
-                    }
-                    IconButton(onClick = { editing = true }) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit profile")
-                    }
-                }
+                actions = {}
             )
         },
         containerColor = MaterialTheme.colorScheme.background
