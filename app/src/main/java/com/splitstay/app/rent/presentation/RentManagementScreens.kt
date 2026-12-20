@@ -33,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -85,18 +86,18 @@ fun StudentRentManagementScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.observeStudentCycles() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh rent")
-                    }
-                }
+                actions = {}
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = state.isLoading,
+            onRefresh = { viewModel.observeStudentCycles() },
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
             state.error?.let {
@@ -181,6 +182,7 @@ fun StudentRentManagementScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -353,21 +355,21 @@ fun OwnerRentManagementScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = {
-                        viewModel.observeOwnerCycles()
-                        viewModel.generateMissingCycles()
-                    }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh rent")
-                    }
-                }
+                actions = {}
             )
         }
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = state.isLoading,
+            onRefresh = {
+                viewModel.observeOwnerCycles()
+                viewModel.generateMissingCycles()
+            },
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -470,6 +472,7 @@ fun OwnerRentManagementScreen(
                 }
             }
             }
+        }
         }
     }
 }
