@@ -194,7 +194,11 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
                 internetAvailable = internetAvailable,
                 onContinue = {
                     if (firebaseAuth.currentUser != null) {
-                        authViewModel.restoreExistingSession()
+                        authViewModel.restoreExistingSession {
+                            navController.navigate(RoleSelection) {
+                                popUpTo<Splash> { inclusive = true }
+                            }
+                        }
                     } else {
                         navController.navigate(RoleSelection) {
                             popUpTo<Splash> { inclusive = true }
