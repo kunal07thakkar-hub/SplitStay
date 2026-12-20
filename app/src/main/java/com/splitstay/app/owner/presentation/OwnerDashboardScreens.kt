@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitstay.app.ui.theme.ArcticBlue
 import com.splitstay.app.property.data.PropertyListing
 import com.splitstay.app.property.data.PropertyDraft
 import kotlinx.coroutines.Dispatchers
@@ -63,8 +64,7 @@ fun OwnerDashboardScreen(
     onBookingsClick: () -> Unit = {},
     onBedsClick: () -> Unit = {},
     onEarningsClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {}
 ) {
     PullToRefreshBox(
         isRefreshing = isLoading,
@@ -133,13 +133,18 @@ fun OwnerDashboardScreen(
                             )
                         }
 
-                        IconButton(onClick = onProfileClick) {
-                            Icon(
-                                Icons.Default.AccountCircle,
-                                contentDescription = "Profile",
-                                tint = OwnerBlue,
-                                modifier = Modifier.size(44.dp)
-                            )
+                        IconButton(onClick = onRetry) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh dashboard", tint = OwnerBlue)
+                        }
+                        Surface(shape = CircleShape, color = ArcticBlue, modifier = Modifier.size(58.dp)) {
+                            IconButton(onClick = onProfileClick) {
+                                Icon(
+                                    Icons.Default.AccountCircle,
+                                    contentDescription = "Profile",
+                                    tint = OwnerBlue,
+                                    modifier = Modifier.size(48.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -152,12 +157,6 @@ fun OwnerDashboardScreen(
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                "Your Property Business",
-                                color = OwnerText,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
                             if (propertyName.isNotBlank()) {
                                 Text(
                                     propertyName,
@@ -168,23 +167,8 @@ fun OwnerDashboardScreen(
                                 )
                             }
 
-                            Text(
-                                "Manage your PGs, hostels and bookings from one place.",
-                                color = Color(0xFF64748B),
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(top = 6.dp)
-                            )
                         }
                     }
-                }
-
-                item {
-                    Text(
-                        "Overview",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = OwnerText
-                    )
                 }
 
                 item {
@@ -225,43 +209,6 @@ fun OwnerDashboardScreen(
                     }
                 }
 
-                item {
-                    Text(
-                        "Quick Management",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = OwnerText
-                    )
-                }
-
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OwnerActionItem(
-                            Icons.Default.Apartment,
-                            "My Properties",
-                            "Manage your listed properties",
-                            onPropertiesClick
-                        )
-                        OwnerActionItem(
-                            Icons.Default.Bookmark,
-                            "Booking Requests",
-                            "Review student booking requests",
-                            onBookingsClick
-                        )
-                        OwnerActionItem(
-                            Icons.Default.Bed,
-                            "Room & Bed Management",
-                            "Manage rooms and availability",
-                            onBedsClick
-                        )
-                        OwnerActionItem(
-                            Icons.Default.AccountBalanceWallet,
-                            "Earnings",
-                            "View collections and payments",
-                            onEarningsClick
-                        )
-                    }
-                }
             }
         }
     }
