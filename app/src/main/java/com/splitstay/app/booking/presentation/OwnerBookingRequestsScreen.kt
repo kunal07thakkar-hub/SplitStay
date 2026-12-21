@@ -129,6 +129,13 @@ fun OwnerBookingRequestsScreen(
                 it.extensionRequestStatus == ExtensionRequestStatus.PENDING.name
     }.filter(matchesBookingSearch)
 
+    val filteredOwnerInquiries = state.ownerBedInquiries.filter {
+        bookingSearch.isBlank() ||
+                it.studentName.contains(bookingSearch, ignoreCase = true) ||
+                it.propertyName.contains(bookingSearch, ignoreCase = true) ||
+                it.message.contains(bookingSearch, ignoreCase = true)
+    }
+
     val otherBookings = state.bookings.filter { booking ->
         val matchesFilter = selectedBookingFilter == "All" ||
                 booking.status.equals(selectedBookingFilter, ignoreCase = true)
@@ -538,23 +545,21 @@ fun OwnerBookingRequestsScreen(
                                         }
                 } else {
                     item {
-                                            SectionHeading(title = "Bed Inquiries", count = state.ownerBedInquiries.count {
-                                                bookingSearch.isBlank() ||
-                                                        it.studentName.contains(bookingSearch, ignoreCase = true) ||
-                                                        it.propertyName.contains(bookingSearch, ignoreCase = true) ||
-                                                        it.message.contains(bookingSearch, ignoreCase = true)
-                                            })
+                                            SectionHeading(title = "Bed Inquiries", count = filteredOwnerInquiries.size)
                                             Text(text = "An inquiry does not reserve a bed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        if (state.ownerBedInquiries.isEmpty()) {
-                                            item { EmptySectionText(if (state.isLoadingOwnerInquiries) "Loading bed inquiries..." else "No bed inquiries found.") }
+                                        if (filteredOwnerInquiries.isEmpty()) {
+                                            item {
+                                                EmptySectionText(
+                                                    when {
+                                                        state.isLoadingOwnerInquiries -> "Loading bed inquiries..."
+                                                        bookingSearch.isNotBlank() -> "No matching inquiries found."
+                                                        else -> "No bed inquiries found."
+                                                    }
+                                                )
+                                            }
                                         } else {
-                                            items(items = state.ownerBedInquiries.filter {
-                                                bookingSearch.isBlank() ||
-                                                        it.studentName.contains(bookingSearch, ignoreCase = true) ||
-                                                        it.propertyName.contains(bookingSearch, ignoreCase = true) ||
-                                                        it.message.contains(bookingSearch, ignoreCase = true)
-                                            }, key = { "inquiry-${it.id}" }) { inquiry ->
+                                            items(items = filteredOwnerInquiries, key = { "inquiry-${it.id}" }) { inquiry ->
                                                 OwnerBedInquiryCard(
                                                     inquiry = inquiry,
                                                     isSubmitting = state.isSubmitting,
