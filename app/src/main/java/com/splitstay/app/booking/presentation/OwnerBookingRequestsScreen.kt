@@ -137,12 +137,14 @@ fun OwnerBookingRequestsScreen(
             TopAppBar(
                 title = { Text(if (selectedWorkspace == "Overview") "Booking Management" else selectedWorkspace) },
                 navigationIcon = {
-                    TextButton(
+                    IconButton(
                         onClick = {
                             if (selectedWorkspace == "Overview") onBack()
                             else selectedWorkspace = "Overview"
                         }
-                    ) { Text("Back") }
+                    ) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
                 }
             )
         }

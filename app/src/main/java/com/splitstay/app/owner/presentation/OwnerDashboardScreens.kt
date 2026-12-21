@@ -256,7 +256,7 @@ fun OwnerDashboardScreen(
                                 "Total earnings",
                                 "₹" + String.format(Locale("en", "IN"), "%,.0f", totalEarnings),
                                 Icons.Default.AccountBalanceWallet,
-                                Modifier.fillMaxWidth().height(104.dp),
+                                Modifier.fillMaxWidth().height(116.dp),
                                 onEarningsClick
                             )
                         }
