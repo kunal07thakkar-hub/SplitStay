@@ -1,28 +1,34 @@
-
 package com.splitstay.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Main brand colours
-val IceBlue = Color(0xFFEAF4FF)
-val SkyBlue = Color(0xFFDCEBFA)
-val SoftBlue = Color(0xFFBBD7F0)
+// SplitStay's approved five-colour accent palette.
+val ArcticBlue = Color(0xFFDCEEFF)
+val SkyBlue = Color(0xFF87CEFA)
+val Lavender = Color(0xFFE6DEFF)
+val Periwinkle = Color(0xFFAEBBFA)
+val CoolMint = Color(0xFFCDEFE8)
 
-// Accent colours
-val SoftLavender = Color(0xFFEDE9FE)
-val MintGreen = Color(0xFFDCFCE7)
-val SoftCoral = Color(0xFFFFE4E1)
+// Neutral and semantic colours are supporting colours, not additional theme options.
+val BrandIndigo = Periwinkle
+val BrandIndigoDark = Color(0xFF34405B)
+val WarmWhite = Color(0xFFF8FBFF)
+val MistBlue = ArcticBlue
+val MutedGreen = Color(0xFF28785F)
+val SoftAmber = Color(0xFF9A6A25)
 
-// Text colours
-val SlateText = Color(0xFF334155)
-val SecondaryText = Color(0xFF64748B)
+val IceBlue = ArcticBlue
+val SoftBlue = SkyBlue
+val SoftLavender = Lavender
+val MintGreen = CoolMint
+val SoftCoral = Color(0xFFFFE8E8)
 
-// Background and surface
-val AppBackground = Color(0xFFF8FAFC)
+val SlateText = Color(0xFF28334A)
+val SecondaryText = Color(0xFF66738B)
+val AppBackground = Color(0xFFF5F9FF)
 val CardWhite = Color(0xFFFFFFFF)
 
-// Bed status colours
-val BedAvailable = Color(0xFF10B981)
-val BedNotice = Color(0xFFF59E0B)
-val BedLocked = Color(0xFFF97316)
-val BedOccupied = Color(0xFF94A3B8)
+val BedAvailable = Color(0xFF28785F)
+val BedNotice = Color(0xFF9A6A25)
+val BedLocked = Color(0xFFBD7136)
+val BedOccupied = Color(0xFF8990A2)

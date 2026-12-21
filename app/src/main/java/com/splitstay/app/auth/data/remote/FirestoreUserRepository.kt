@@ -159,6 +159,35 @@ class FirestoreUserRepository(
     }
 
     /**
+     * Updates the display name only. Email and mobile number are immutable
+     * account identifiers and cannot be changed from the app.
+     */
+    suspend fun updatePersonalDetails(fullName: String): UserProfile {
+        val user = firebaseAuth.currentUser
+            ?: throw IllegalStateException("Please sign in again.")
+        require(user.isEmailVerified) { "Please verify your email first." }
+
+        val cleanName = fullName.trim()
+        require(cleanName.length in 2..100) { "Enter a valid full name." }
+
+        val privateRef = userDocument(user.uid)
+        val publicRef = publicProfileDocument(user.uid)
+        val batch = firestore.batch()
+        batch.update(
+            privateRef,
+            mapOf(
+                "fullName" to cleanName,
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+            )
+        )
+        batch.update(publicRef, "fullName", cleanName)
+        batch.commit().await()
+
+        val current = getUserProfile(user.uid)
+            ?: throw IllegalStateException("Could not reload your profile.")
+        return current
+    }
+    /**
      * Loads the signed-in user's private profile and ensures
      * the matching public profile exists.
      */
@@ -186,7 +215,11 @@ class FirestoreUserRepository(
 
         val profile = data.toUserProfile(uid)
 
-        syncPublicProfile(profile)
+        // Admin accounts are provisioned manually and do not need a public
+        // chat profile. Public profiles remain limited to students and owners.
+        if (profile.role != "ADMIN") {
+            syncPublicProfile(profile)
+        }
 
         return profile
     }

@@ -15,11 +15,13 @@ import com.splitstay.app.auth.presentation.OwnerAuthScreen
 
 fun NavGraphBuilder.authNavGraph(
     authViewModel: AuthViewModel,
+    onBackToRoleSelection: () -> Unit,
     onRegistrationNeedsVerification: () -> Unit,
     onStudentReady: () -> Unit,
     onOwnerKycRequired: () -> Unit,
     onOwnerPendingApproval: () -> Unit,
-    onOwnerReady: () -> Unit
+    onOwnerReady: () -> Unit,
+    onAdminReady: () -> Unit
 ) {
     navigation<AuthGraph>(
         startDestination = StudentAuth
@@ -46,11 +48,14 @@ fun NavGraphBuilder.authNavGraph(
                     AuthUiState.OwnerProfileReady ->
                         onOwnerReady()
 
+                    AuthUiState.AdminReady -> onAdminReady()
+
                     else -> Unit
                 }
             }
 
             StudentAuthScreen(
+                onBack = onBackToRoleSelection,
                 isLoading = uiState is AuthUiState.Loading,
 
                 errorMessage =
@@ -97,11 +102,14 @@ fun NavGraphBuilder.authNavGraph(
                     AuthUiState.OwnerProfileReady ->
                         onOwnerReady()
 
+                    AuthUiState.AdminReady -> onAdminReady()
+
                     else -> Unit
                 }
             }
 
             OwnerAuthScreen(
+                onBack = onBackToRoleSelection,
                 isLoading = uiState is AuthUiState.Loading,
 
                 errorMessage =

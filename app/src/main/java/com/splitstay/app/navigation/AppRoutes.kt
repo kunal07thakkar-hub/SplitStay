@@ -10,7 +10,10 @@ import kotlinx.serialization.Serializable
 @Serializable data object StudentAuth
 @Serializable data object OwnerAuth
 @Serializable data object EmailVerification
+@Serializable data object StudentProfile
+@Serializable data object OwnerProfile
 @Serializable data object StudentHome
+@Serializable data object NotificationCenter
 @Serializable data object StudentBookings
 @Serializable data object StudentBedInquiries
 @Serializable data object StudentExplore
@@ -21,6 +24,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object OwnerHome
 @Serializable data object OwnerProperties
 @Serializable data object OwnerAddProperty
+@Serializable data class OwnerEditProperty(val propertyId: String)
 @Serializable data object OwnerRoomBedManagement
 @Serializable data object OwnerBookingRequests
 @Serializable data object OwnerRentManagement

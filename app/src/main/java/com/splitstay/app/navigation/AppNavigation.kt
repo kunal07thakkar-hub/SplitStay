@@ -1,5 +1,7 @@
 package com.splitstay.app.navigation
 
+import android.content.Intent
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +28,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.messaging.FirebaseMessaging
 import com.splitstay.app.RoleSelectionScreen
 import com.splitstay.app.SplitStaySplashScreen
 import com.splitstay.app.admin.presentation.AdminReviewDashboardScreen
@@ -37,10 +41,16 @@ import com.splitstay.app.booking.data.BookingRepository
 import com.splitstay.app.booking.presentation.BedInquiryChatScreen
 import com.splitstay.app.booking.presentation.BookingViewModel
 import com.splitstay.app.booking.presentation.BookingViewModelFactory
+import com.splitstay.app.kyc.data.KycRepository
 import com.splitstay.app.kyc.data.LocalKycRepository
 import com.splitstay.app.kyc.presentation.KycViewModel
 import com.splitstay.app.kyc.presentation.KycViewModelFactory
 import com.splitstay.app.owner.presentation.OwnerApplicationStatusScreen
+import com.splitstay.app.notifications.FcmTokenRegistrar
+import com.splitstay.app.notifications.NotificationCenterScreen
+import com.splitstay.app.notifications.NotificationRepository
+import com.splitstay.app.notifications.NotificationViewModel
+import com.splitstay.app.notifications.NotificationViewModelFactory
 import com.splitstay.app.property.data.PropertyRepository
 import com.splitstay.app.property.presentation.PropertyViewModel
 import com.splitstay.app.property.presentation.PropertyViewModelFactory
@@ -52,17 +62,120 @@ import com.splitstay.app.room.presentation.RoomBedViewModel
 import com.splitstay.app.room.presentation.RoomBedViewModelFactory
 
 @Composable
-fun AppNavigation(internetAvailable: Boolean) {
+fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null) {
     val navController = rememberNavController()
     val context = LocalContext.current
 
     val kycViewModel: KycViewModel = viewModel(
-        factory = KycViewModelFactory(LocalKycRepository(context.applicationContext))
+        factory = KycViewModelFactory(
+            localRepository = LocalKycRepository(context.applicationContext),
+            cloudRepository = KycRepository(firestore = FirebaseFirestore.getInstance(), auth = FirebaseAuth.getInstance())
+        )
     )
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModelFactory())
 
+    val authUiState by authViewModel.uiState.collectAsState()
+    var isRestoringSession by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+
+    LaunchedEffect(isRestoringSession, authUiState) {
+        if (!isRestoringSession) return@LaunchedEffect
+        fun finishRestore() {
+            isRestoringSession = false
+        }
+        when (authUiState) {
+            AuthUiState.StudentProfileReady -> {
+                finishRestore()
+                navController.navigate(StudentHome) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.OwnerKycRequired -> {
+                finishRestore()
+                navController.navigate(OwnerKycRequired) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.OwnerPendingApproval -> {
+                finishRestore()
+                navController.navigate(OwnerPendingApproval) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.OwnerProfileReady -> {
+                finishRestore()
+                navController.navigate(OwnerHome) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.AdminReady -> {
+                finishRestore()
+                navController.navigate(AdminDashboard) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            AuthUiState.EmailVerificationRequired, AuthUiState.EmailVerified -> {
+                finishRestore()
+                navController.navigate(EmailVerification) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            is AuthUiState.Error -> {
+                finishRestore()
+                navController.navigate(RoleSelection) {
+                    popUpTo<Splash> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    val logoutAction: () -> Unit = {
+        authViewModel.signOut()
+        val restartIntent = Intent(context, com.splitstay.app.MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        context.startActivity(restartIntent)
+    }
+    val contactAdminAction: () -> Unit = {
+        android.widget.Toast.makeText(
+            context,
+            "Admin contact details have not been configured yet.",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
+
     val firestore = FirebaseFirestore.getInstance()
     val firebaseAuth = FirebaseAuth.getInstance()
+    var signedInUid by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(firebaseAuth.currentUser?.uid)
+    }
+    androidx.compose.runtime.DisposableEffect(firebaseAuth) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            signedInUid = auth.currentUser?.uid
+        }
+        firebaseAuth.addAuthStateListener(listener)
+        onDispose { firebaseAuth.removeAuthStateListener(listener) }
+    }
+    androidx.compose.runtime.LaunchedEffect(signedInUid) {
+        if (signedInUid != null) {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener(FcmTokenRegistrar::register)
+        }
+    }
+
+    val notificationRepository = NotificationRepository(firestore, firebaseAuth)
+    val notificationViewModel: NotificationViewModel = viewModel(
+        factory = NotificationViewModelFactory(notificationRepository)
+    )
 
     val propertyRepository = PropertyRepository(
         firestore = firestore,
@@ -77,25 +190,66 @@ fun AppNavigation(internetAvailable: Boolean) {
         factory = RoomBedViewModelFactory(roomBedRepository)
     )
 
-    // One shared booking repository and ViewModel for both roles.
-    val bookingRepository = BookingRepository(firestore = firestore, auth = firebaseAuth)
-    val bookingViewModel: BookingViewModel = viewModel(
-        factory = BookingViewModelFactory(bookingRepository)
-    )
-
-    // Separate rent ledger; token payment remains in BookingRepository.
+    // Shared rent repository is also used after owner token verification
+    // to create the newly confirmed booking's rent ledger immediately.
     val rentRepository = RentRepository(firestore = firestore, auth = firebaseAuth)
     val rentViewModel: RentViewModel = viewModel(
         factory = RentViewModelFactory(rentRepository)
     )
 
+    // One shared booking repository and ViewModel for both roles.
+    val bookingRepository = BookingRepository(firestore = firestore, auth = firebaseAuth)
+    val bookingViewModel: BookingViewModel = viewModel(
+        factory = BookingViewModelFactory(bookingRepository, rentRepository)
+    )
+
+    androidx.compose.runtime.LaunchedEffect(notificationRoute) {
+        if (notificationRoute != null) {
+            when (notificationRoute) {
+                "STUDENT_BOOKINGS" -> navController.navigate(StudentBookings)
+                "OWNER_BOOKINGS" -> navController.navigate(OwnerBookingRequests)
+                "STUDENT_RENT" -> navController.navigate(StudentRentManagement)
+                "OWNER_RENT" -> navController.navigate(OwnerRentManagement)
+                "STUDENT_INQUIRIES" -> navController.navigate(StudentBedInquiries)
+                "OWNER_INQUIRIES" -> navController.navigate(OwnerBookingRequests)
+                "OWNER_PROPERTIES" -> navController.navigate(OwnerProperties)
+                else -> navController.navigate(NotificationCenter)
+            }
+        }
+    }
+
     NavHost(navController = navController, startDestination = Splash) {
+
+
         composable<Splash> {
             SplitStaySplashScreen(
                 internetAvailable = internetAvailable,
                 onContinue = {
-                    navController.navigate(RoleSelection) {
-                        popUpTo<Splash> { inclusive = true }
+                    if (firebaseAuth.currentUser != null) {
+                        isRestoringSession = true
+                        authViewModel.restoreExistingSession()
+                    } else {
+                        navController.navigate(RoleSelection) {
+                            popUpTo<Splash> { inclusive = true }
+                        }
+                    }
+                }
+            )
+        }
+
+        composable<NotificationCenter> {
+            NotificationCenterScreen(
+                viewModel = notificationViewModel,
+                onBack = { navController.popBackStack() },
+                onOpenRoute = { route ->
+                    when (route) {
+                        "STUDENT_BOOKINGS" -> navController.navigate(StudentBookings)
+                        "OWNER_BOOKINGS" -> navController.navigate(OwnerBookingRequests)
+                        "STUDENT_RENT" -> navController.navigate(StudentRentManagement)
+                        "OWNER_RENT" -> navController.navigate(OwnerRentManagement)
+                        "STUDENT_INQUIRIES" -> navController.navigate(StudentBedInquiries)
+                        "OWNER_INQUIRIES" -> navController.navigate(OwnerBookingRequests)
+                        "OWNER_PROPERTIES" -> navController.navigate(OwnerProperties)
                     }
                 }
             )
@@ -110,13 +264,21 @@ fun AppNavigation(internetAvailable: Boolean) {
         }
 
         composable<AdminDashboard> {
-            val application by kycViewModel.application.collectAsState()
+            val applications by kycViewModel.pendingApplications.collectAsState()
+            val isLoading by kycViewModel.isLoading.collectAsState()
+            val errorMessage by kycViewModel.errorMessage.collectAsState()
+            LaunchedEffect(Unit) { kycViewModel.observePendingApplications() }
             AdminReviewDashboardScreen(
-                application = application,
-                onApprove = { kycViewModel.updateDemoStatus("APPROVED") },
-                onReject = { reason ->
-                    kycViewModel.updateDemoStatus(status = "REJECTED", reason = reason)
-                }
+                applications = applications,
+                isLoading = isLoading,
+                errorMessage = errorMessage,
+                onApprove = { ownerId ->
+                    kycViewModel.reviewApplication(ownerId, approved = true)
+                },
+                onReject = { ownerId, reason ->
+                    kycViewModel.reviewApplication(ownerId, approved = false, reason = reason)
+                },
+                onRefresh = { kycViewModel.observePendingApplications() }
             )
         }
 
@@ -129,27 +291,33 @@ fun AppNavigation(internetAvailable: Boolean) {
 
         authNavGraph(
             authViewModel = authViewModel,
+            onBackToRoleSelection = { navController.popBackStack() },
             onRegistrationNeedsVerification = {
                 navController.navigate(EmailVerification) { launchSingleTop = true }
             },
             onStudentReady = {
                 navController.navigate(StudentHome) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerKycRequired = {
                 navController.navigate(OwnerKycRequired) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerPendingApproval = {
                 navController.navigate(OwnerPendingApproval) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             },
             onOwnerReady = {
                 navController.navigate(OwnerHome) {
-                    popUpTo<AuthGraph> { inclusive = true }
+                    popUpTo<RoleSelection> { inclusive = true }
+                }
+            },
+            onAdminReady = {
+                navController.navigate(AdminDashboard) {
+                    popUpTo<RoleSelection> { inclusive = true }
                 }
             }
         )
@@ -159,10 +327,13 @@ fun AppNavigation(internetAvailable: Boolean) {
             LaunchedEffect(uiState) {
                 when (uiState) {
                     AuthUiState.StudentProfileReady -> navController.navigate(StudentHome) {
-                        popUpTo<AuthGraph> { inclusive = true }
+                        popUpTo<RoleSelection> { inclusive = true }
                     }
                     AuthUiState.OwnerKycRequired -> navController.navigate(OwnerKycRequired) {
-                        popUpTo<AuthGraph> { inclusive = true }
+                        popUpTo<RoleSelection> { inclusive = true }
+                    }
+                    AuthUiState.AdminReady -> navController.navigate(AdminDashboard) {
+                        popUpTo<RoleSelection> { inclusive = true }
                     }
                     else -> Unit
                 }
@@ -183,22 +354,37 @@ fun AppNavigation(internetAvailable: Boolean) {
         }
 
         composable<OwnerKycRequired> {
-            OwnerKycScreen(
-                kycViewModel = kycViewModel,
-                onSubmitKyc = {
-                    kycViewModel.submitForDemoReview(kycViewModel.application.value)
-                    navController.navigate(OwnerPendingApproval) { launchSingleTop = true }
+            val submissionComplete by kycViewModel.submissionComplete.collectAsState()
+            LaunchedEffect(submissionComplete) {
+                if (submissionComplete) {
+                    kycViewModel.clearSubmissionComplete()
+                    navController.navigate(OwnerPendingApproval) {
+                        popUpTo<OwnerKycRequired> { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
-            )
+            }
+            OwnerKycScreen(kycViewModel = kycViewModel)
         }
 
         composable<OwnerPendingApproval> {
             val application by kycViewModel.application.collectAsState()
+            val isLoading by kycViewModel.isLoading.collectAsState()
+            val errorMessage by kycViewModel.errorMessage.collectAsState()
+            LaunchedEffect(Unit) { kycViewModel.observeMyApplication() }
+            LaunchedEffect(application.status) {
+                if (application.status == "APPROVED") {
+                    navController.navigate(OwnerHome) {
+                        popUpTo<OwnerPendingApproval> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
             OwnerApplicationStatusScreen(
                 application = application,
-                onOpenAdminDemo = {
-                    navController.navigate(AdminDashboard) { launchSingleTop = true }
-                }
+                isLoading = isLoading,
+                errorMessage = errorMessage,
+                onRefresh = { kycViewModel.observeMyApplication() }
             )
         }
 
@@ -208,7 +394,9 @@ fun AppNavigation(internetAvailable: Boolean) {
             propertyViewModel = propertyViewModel,
             roomBedViewModel = roomBedViewModel,
             bookingViewModel = bookingViewModel,
-            rentViewModel = rentViewModel
+            rentViewModel = rentViewModel,
+            onLogout = logoutAction,
+            onContactAdmin = contactAdminAction
         )
 
         ownerNavGraph(
@@ -217,7 +405,9 @@ fun AppNavigation(internetAvailable: Boolean) {
             propertyViewModel = propertyViewModel,
             roomBedViewModel = roomBedViewModel,
             bookingViewModel = bookingViewModel,
-            rentViewModel = rentViewModel
+            rentViewModel = rentViewModel,
+            onLogout = logoutAction,
+            onContactAdmin = contactAdminAction
         )
     }
 }

@@ -3,6 +3,7 @@ package com.splitstay.app.property.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.splitstay.app.property.data.PropertyDraft
 import com.splitstay.app.property.data.PropertyListing
 import com.splitstay.app.property.data.PropertyRepository
@@ -153,6 +154,18 @@ class PropertyViewModel(
         retryStudentLoading()
     }
 
+    private fun describePropertyWriteFailure(
+        exception: Exception,
+        fallback: String
+    ): String {
+        val firestoreError = exception as? FirebaseFirestoreException
+        return if (firestoreError?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+            "Firebase denied this property write. Check that the latest Firestore rules are deployed to splitstay-7b551 and that this owner account is verified and approved."
+        } else {
+            exception.localizedMessage ?: fallback
+        }
+    }
+
     // ---------------------------------------------------------
     // OWNER: ADD PROPERTY
     // ---------------------------------------------------------
@@ -174,9 +187,26 @@ class PropertyViewModel(
 
             } catch (exception: Exception) {
                 _saveErrorMessage.value =
-                    exception.localizedMessage
-                        ?: "Could not save this property."
+                    describePropertyWriteFailure(exception, "Could not save this property.")
 
+            } finally {
+                _isSaving.value = false
+            }
+        }
+    }
+
+    fun updateProperty(propertyId: String, draft: PropertyDraft) {
+        if (_isSaving.value) return
+        viewModelScope.launch {
+            _isSaving.value = true
+            _saveErrorMessage.value = null
+            _saveCompleted.value = false
+            try {
+                repository.updateProperty(propertyId, draft)
+                _saveCompleted.value = true
+            } catch (exception: Exception) {
+                _saveErrorMessage.value =
+                    describePropertyWriteFailure(exception, "Could not update this property.")
             } finally {
                 _isSaving.value = false
             }

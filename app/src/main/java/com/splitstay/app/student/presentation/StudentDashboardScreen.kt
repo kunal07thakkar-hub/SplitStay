@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import com.splitstay.app.property.data.PropertyListing
+import com.splitstay.app.booking.data.Booking
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,29 +19,51 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitstay.app.ui.theme.ArcticBlue
+import com.splitstay.app.ui.theme.SoftCoral
+import com.splitstay.app.ui.theme.SecondaryText
+import com.splitstay.app.ui.theme.SlateText
+import com.splitstay.app.ui.theme.AppBackground
+import com.splitstay.app.ui.theme.BrandIndigoDark
+import com.splitstay.app.ui.theme.Lavender
+import com.splitstay.app.ui.theme.CoolMint
+import com.splitstay.app.ui.theme.SkyBlue
 
-private val StudentBlue = Color(0xFF2878B8)
-private val StudentBackground = Color(0xFFF8FAFC)
-private val StudentText = Color(0xFF334155)
-private val StudentSecondary = Color(0xFF64748B)
+private val StudentBlue = BrandIndigoDark
+private val StudentBackground = AppBackground
+private val StudentText = SlateText
+private val StudentSecondary = SecondaryText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentDashboardScreen(
     studentName: String = "Student",
     isLoading: Boolean = false,
+    properties: List<PropertyListing> = emptyList(),
+    bookings: List<Booking> = emptyList(),
+    onPropertyClick: (String) -> Unit = {},
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
     onSearchClick: () -> Unit = {},
     onBookingsClick: () -> Unit = {},
     onInquiriesClick: () -> Unit = {},
     onRentClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {},
+    onBackClick: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    val activeBookings = bookings.filter {
+        it.status == "APPROVED" ||
+                (it.status == "PENDING" &&
+                        it.ownerDecisionStatus == "APPROVED" &&
+                        it.tokenPaymentStatus == "VERIFIED")
+    }.sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+    val latestActiveBooking = activeBookings.firstOrNull()
     PullToRefreshBox(isRefreshing = isLoading, onRefresh = onRetry, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().background(StudentBackground)) {
             Column(
@@ -54,16 +78,20 @@ fun StudentDashboardScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (studentName.isBlank()) "Hello, Student 👋" else "Hello, $studentName 👋",
+                            text = if (studentName.isBlank()) "Hello, Student" else "Hello, $studentName",
                             fontSize = 23.sp,
                             fontWeight = FontWeight.Bold,
                             color = StudentText
                         )
-                        Text("Find a place that feels like home.", color = StudentSecondary, fontSize = 13.sp)
                     }
-                    Surface(shape = CircleShape, color = Color(0xFFDCEBFA), modifier = Modifier.size(46.dp)) {
+                    Surface(shape = CircleShape, color = ArcticBlue, modifier = Modifier.size(56.dp)) {
                         IconButton(onClick = onProfileClick) {
-                            Icon(Icons.Default.Person, contentDescription = "Profile", tint = StudentBlue)
+                            Icon(
+                                Icons.Default.Person,
+                                contentDescription = "Profile",
+                                tint = StudentBlue,
+                                modifier = Modifier.size(34.dp)
+                            )
                         }
                     }
                 }
@@ -75,7 +103,7 @@ fun StudentDashboardScreen(
                 if (errorMessage != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE4E1)),
+                        colors = CardDefaults.cardColors(containerColor = SoftCoral),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -89,39 +117,59 @@ fun StudentDashboardScreen(
                 }
                 Text("Where do you want to stay?", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = StudentText)
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = "", onValueChange = {}, readOnly = true,
-                    placeholder = { Text("Search city, area or college") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        IconButton(onClick = onSearchClick) {
-                            Icon(Icons.Default.Tune, contentDescription = "Filters")
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().clickable { onSearchClick() },
-                    shape = RoundedCornerShape(16.dp), singleLine = true
-                )
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onSearchClick),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 17.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = StudentSecondary)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "Search city, area or college",
+                            modifier = Modifier.weight(1f),
+                            color = StudentSecondary,
+                            fontSize = 14.sp
+                        )
+                        Icon(Icons.Default.Tune, contentDescription = "Open filters", tint = StudentBlue)
+                    }
+                }
                 Spacer(modifier = Modifier.height(24.dp))
                 Text("Explore by category", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = StudentText)
                 Spacer(modifier = Modifier.height(14.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { CategoryCard("Boys PG", Icons.Default.Male, Color(0xFFEAF4FF), onSearchClick) }
-                    item { CategoryCard("Girls PG", Icons.Default.Female, Color(0xFFEDE9FE), onSearchClick) }
-                    item { CategoryCard("Hostels", Icons.Default.Apartment, Color(0xFFDCFCE7), onSearchClick) }
-                    item { CategoryCard("Shared Rooms", Icons.Default.Bed, Color(0xFFFFE4E1), onSearchClick) }
+                    item { CategoryCard("Boys PG", Icons.Default.Male, ArcticBlue, onSearchClick) }
+                    item { CategoryCard("Girls PG", Icons.Default.Female, Lavender, onSearchClick) }
+                    item { CategoryCard("Hostels", Icons.Default.Apartment, CoolMint, onSearchClick) }
+                    item { CategoryCard("Shared Rooms", Icons.Default.Bed, SkyBlue, onSearchClick) }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
                 DashboardActionCard(
+                    icon = Icons.Default.CalendarMonth,
+                    title = if (latestActiveBooking == null) "Your Booking Status" else "${activeBookings.size} Active Booking${if (activeBookings.size == 1) "" else "s"}",
+                    description = latestActiveBooking?.let {
+                        "${it.propertyName} • Room ${it.roomNumber.ifBlank { "—" }} • Bed ${it.bedNumber.ifBlank { "—" }}"
+                    } ?: "No confirmed stay yet.",
+                    onClick = if (latestActiveBooking == null) onSearchClick else onBookingsClick
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                DashboardActionCard(
                     icon = Icons.Default.AccountBalanceWallet,
                     title = "My Rent & Payments",
-                    description = "View monthly bills, outstanding rent and payment history.",
+                    description = "Bills, outstanding rent and payment history.",
                     onClick = onRentClick
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 DashboardActionCard(
                     icon = Icons.Default.MarkEmailUnread,
                     title = "My Bed Inquiries",
-                    description = "Check owner responses to your inquiries.",
+                    description = "Owner responses to your inquiries.",
                     onClick = onInquiriesClick
                 )
                 Spacer(modifier = Modifier.height(24.dp))
@@ -133,9 +181,19 @@ fun StudentDashboardScreen(
                     Text("Popular places", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = StudentText)
                     TextButton(onClick = onSearchClick) { Text("See all", color = StudentBlue) }
                 }
-                PropertyPlaceholder("Find your next home", "Explore verified PGs and hostels near your college.")
-                Spacer(modifier = Modifier.height(14.dp))
-                PropertyPlaceholder("Comfortable stays, made simple", "Compare rent, facilities and available beds.")
+                when {
+                    properties.isNotEmpty() -> {
+                        properties.take(4).forEach { property ->
+                            DashboardPropertyCard(property = property, onClick = { onPropertyClick(property.id) })
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                    }
+                    isLoading -> Text("Finding available stays…", color = StudentSecondary, fontSize = 13.sp)
+                    else -> PropertyPlaceholder(
+                        "No properties listed yet",
+                        "New PGs and hostels will appear here when owners publish their listings."
+                    )
+                }
                 Spacer(modifier = Modifier.height(20.dp))
             }
             NavigationBar(containerColor = Color.White) {
@@ -153,7 +211,7 @@ private fun DashboardActionCard(icon: ImageVector, title: String, description: S
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF4FF))
+        colors = CardDefaults.cardColors(containerColor = ArcticBlue)
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = StudentBlue, modifier = Modifier.size(30.dp))
@@ -178,6 +236,44 @@ private fun CategoryCard(title: String, icon: ImageVector, backgroundColor: Colo
         Icon(icon, contentDescription = title, tint = StudentBlue, modifier = Modifier.size(28.dp))
         Spacer(modifier = Modifier.height(8.dp))
         Text(title, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = StudentText)
+    }
+}
+
+@Composable
+private fun DashboardPropertyCard(property: PropertyListing, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            if (property.coverImageUrl.isNotBlank()) {
+                AsyncImage(
+                    model = property.coverImageUrl,
+                    contentDescription = "Photo of ${property.propertyName}",
+                    modifier = Modifier.fillMaxWidth().height(130.dp),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+            Text(property.propertyName.ifBlank { "PG accommodation" }, fontWeight = FontWeight.SemiBold, color = StudentText)
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                listOf(property.address, property.city).filter { it.isNotBlank() }.joinToString(", ").ifBlank { property.propertyType },
+                color = StudentSecondary,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("₹${property.monthlyRent.toInt()} / month", fontWeight = FontWeight.Bold, color = StudentBlue)
+                Text("View details  ›", color = StudentBlue, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+        }
     }
 }
 

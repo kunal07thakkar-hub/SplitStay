@@ -23,18 +23,13 @@ import com.splitstay.app.kyc.data.KycApplication
 import com.splitstay.app.kyc.presentation.KycViewModel
 import kotlinx.coroutines.launch
 
-private val KycBlue = Color(0xFF2878B8)
-private val KycBackground = Color(0xFFF8FAFC)
-private val KycText = Color(0xFF334155)
-private val KycSecondary = Color(0xFF64748B)
-private val KycBorder = Color(0xFFE2E8F0)
-
 @Composable
 fun OwnerKycScreen(
-    kycViewModel: KycViewModel,
-    onSubmitKyc: () -> Unit = {}
+    kycViewModel: KycViewModel
 ) {
     val savedApplication by kycViewModel.application.collectAsState()
+    val isSubmitting by kycViewModel.isSubmitting.collectAsState()
+    val submissionError by kycViewModel.errorMessage.collectAsState()
 
     var ownerName by remember { mutableStateOf(savedApplication.ownerName) }
     var propertyName by remember { mutableStateOf(savedApplication.propertyName) }
@@ -43,7 +38,6 @@ fun OwnerKycScreen(
     var city by remember { mutableStateOf(savedApplication.city) }
     var pincode by remember { mutableStateOf(savedApplication.pincode) }
     var identityType by remember { mutableStateOf(savedApplication.identityType) }
-    var identityLastFour by remember { mutableStateOf("") }
 
     var identityDocument by remember { mutableStateOf<Uri?>(null) }
     var hasIdentityDocument by remember {
@@ -87,7 +81,6 @@ fun OwnerKycScreen(
                 propertyAddress.isNotBlank() &&
                 city.isNotBlank() &&
                 pincode.length == 6 &&
-                identityLastFour.length == 4 &&
                 hasIdentityDocument &&
                 photoCount > 0
 
@@ -123,7 +116,7 @@ fun OwnerKycScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(KycBackground)
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 24.dp)
     ) {
@@ -134,7 +127,7 @@ fun OwnerKycScreen(
             Icon(
                 imageVector = Icons.Outlined.VerifiedUser,
                 contentDescription = null,
-                tint = KycBlue,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(32.dp)
             )
 
@@ -143,12 +136,12 @@ fun OwnerKycScreen(
                     text = "Owner Verification",
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
-                    color = KycText
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Complete your verification details",
                     fontSize = 13.sp,
-                    color = KycSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -167,12 +160,11 @@ fun OwnerKycScreen(
                 Icon(
                     Icons.Outlined.Info,
                     contentDescription = null,
-                    tint = KycBlue
+                    tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Your details are saved locally as a draft. " +
-                            "Complete the form to continue with the demo review.",
-                    color = KycText,
+                    text = "Your draft is saved on this device. Submission sends application details to Firebase for admin review. Selected files remain on this device and are not uploaded.",
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 13.sp,
                     lineHeight = 19.sp
                 )
@@ -199,7 +191,7 @@ fun OwnerKycScreen(
 
         Text(
             "Property Type",
-            color = KycText,
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp
         )
@@ -244,7 +236,7 @@ fun OwnerKycScreen(
 
         Text(
             "Identity Document Type",
-            color = KycText,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium
         )
@@ -263,21 +255,6 @@ fun OwnerKycScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        KycField(
-            label = "Last 4 characters of document number",
-            value = identityLastFour,
-            onValueChange = {
-                identityLastFour = it.take(4).uppercase()
-            }
-        )
-
-        Text(
-            "For this demo, enter only the last 4 characters. " +
-                    "Do not enter your full Aadhaar or PAN number.",
-            color = KycSecondary,
-            fontSize = 12.sp,
-            lineHeight = 18.sp
-        )
 
         Spacer(Modifier.height(14.dp))
 
@@ -322,14 +299,17 @@ fun OwnerKycScreen(
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
-                text = "Privacy notice: This is a local demo. " +
-                        "Your form details are saved on this device. " +
-                        "Documents and photos are not uploaded to Firebase.",
+                text = "Privacy notice: application details are sent to Firebase. The selected identity document and property photos are not uploaded or visible to reviewers. Arrange document review separately before submitting.",
                 modifier = Modifier.padding(14.dp),
-                color = KycText,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
             )
+        }
+
+        if (submissionError != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(submissionError.orEmpty(), color = Color(0xFFDC2626), fontSize = 13.sp)
         }
 
         if (showError) {
@@ -357,7 +337,7 @@ fun OwnerKycScreen(
                 .height(54.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = KycBlue
+                containerColor = MaterialTheme.colorScheme.primary
             )
         ) {
             Icon(Icons.Outlined.Send, contentDescription = null)
@@ -378,24 +358,22 @@ fun OwnerKycScreen(
                 Icon(
                     Icons.Outlined.CheckCircle,
                     contentDescription = null,
-                    tint = KycBlue
+                    tint = MaterialTheme.colorScheme.primary
                 )
             },
             title = { Text("Details Ready") },
             text = {
                 Text(
-                    "Your details passed the local form checks. " +
-                            "Continue to save this application as a demo " +
-                            "pending-review application. Nothing is sent to an admin."
+                    "Submit your application details to Firebase. An authorized administrator can review the application metadata. Your selected document and photos are not uploaded."
                 )
             },
             confirmButton = {
                 TextButton(
+                    enabled = !isSubmitting,
                     onClick = {
                         showConfirmation = false
 
-                        // Save the latest details before continuing.
-                        kycViewModel.saveDraft(
+                        kycViewModel.submitForReview(
                             KycApplication(
                                 ownerName = ownerName,
                                 propertyName = propertyName,
@@ -405,15 +383,12 @@ fun OwnerKycScreen(
                                 pincode = pincode,
                                 identityType = identityType,
                                 documentSelected = hasIdentityDocument,
-                                propertyPhotoCount = photoCount,
-                                status = "DRAFT"
+                                propertyPhotoCount = photoCount
                             )
                         )
-
-                        onSubmitKyc()
                     }
                 ) {
-                    Text("Continue")
+                    Text(if (isSubmitting) "Submitting..." else "Submit Application")
                 }
             },
             dismissButton = {
@@ -437,12 +412,12 @@ private fun KycSectionTitle(
             title,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
-            color = KycText
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             subtitle,
             fontSize = 13.sp,
-            color = KycSecondary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
     Spacer(Modifier.height(14.dp))
@@ -462,8 +437,8 @@ private fun KycField(
         singleLine = true,
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = KycBlue,
-            focusedLabelColor = KycBlue
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            focusedLabelColor = MaterialTheme.colorScheme.primary
         )
     )
 }
@@ -482,7 +457,7 @@ private fun UploadCard(
         shape = RoundedCornerShape(14.dp),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            KycBorder
+            MaterialTheme.colorScheme.outline
         ),
         colors = CardDefaults.outlinedCardColors(
             containerColor = Color.White
@@ -496,24 +471,24 @@ private fun UploadCard(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = KycBlue,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(30.dp)
             )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,
-                    color = KycText,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     description,
-                    color = KycSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     selectedText,
-                    color = KycBlue,
+                    color = MaterialTheme.colorScheme.primary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -522,7 +497,7 @@ private fun UploadCard(
             Icon(
                 Icons.Outlined.UploadFile,
                 contentDescription = "Choose file",
-                tint = KycBlue
+                tint = MaterialTheme.colorScheme.primary
             )
         }
     }

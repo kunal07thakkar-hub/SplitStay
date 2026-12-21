@@ -1,41 +1,31 @@
-
 package com.splitstay.app.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
-private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF5B8FC9),
-    onPrimary = Color.White,
-    secondary = SoftLavender,
-    onSecondary = SlateText,
-    tertiary = MintGreen,
-    onTertiary = SlateText,
+private val SplitStayLightColorScheme = lightColorScheme(
+    // Use a dark neutral for readable actions; the five approved colours remain
+    // the accent surfaces and supporting visual language.
+    primary = BrandIndigoDark,
+    onPrimary = CardWhite,
+    primaryContainer = ArcticBlue,
+    onPrimaryContainer = BrandIndigoDark,
+    secondary = SkyBlue,
+    onSecondary = BrandIndigoDark,
+    secondaryContainer = CoolMint,
+    onSecondaryContainer = SlateText,
+    tertiary = Lavender,
+    onTertiary = BrandIndigoDark,
+    tertiaryContainer = Periwinkle,
+    onTertiaryContainer = BrandIndigoDark,
     background = AppBackground,
     onBackground = SlateText,
     surface = CardWhite,
     onSurface = SlateText,
-    surfaceVariant = IceBlue,
-    onSurfaceVariant = SecondaryText
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF9CC7F0),
-    secondary = Color(0xFFC4B5FD),
-    tertiary = Color(0xFF86EFAC),
-    background = Color(0xFF0F172A),
-    surface = Color(0xFF1E293B),
-    onPrimary = Color(0xFF0F172A),
-    onSecondary = Color(0xFF0F172A),
-    onTertiary = Color(0xFF0F172A),
-    onBackground = Color(0xFFF1F5F9),
-    onSurface = Color(0xFFF1F5F9)
+    surfaceVariant = ArcticBlue,
+    onSurfaceVariant = SecondaryText,
+    outline = androidx.compose.ui.graphics.Color(0xFFD7E1EF)
 )
 
 @Composable
@@ -44,13 +34,9 @@ fun SplitStayTheme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
+    // Dark mode is intentionally deferred for the submission release.
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = SplitStayLightColorScheme,
         typography = Typography,
         content = content
     )
