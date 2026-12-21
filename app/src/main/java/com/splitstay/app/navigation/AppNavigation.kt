@@ -167,6 +167,7 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
     }
     androidx.compose.runtime.LaunchedEffect(signedInUid) {
         if (signedInUid != null) {
+            notificationViewModel.observe()
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener(FcmTokenRegistrar::register)
         }
@@ -395,6 +396,7 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             roomBedViewModel = roomBedViewModel,
             bookingViewModel = bookingViewModel,
             rentViewModel = rentViewModel,
+            notificationViewModel = notificationViewModel,
             onLogout = logoutAction,
             onContactAdmin = contactAdminAction
         )
@@ -406,6 +408,7 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
             roomBedViewModel = roomBedViewModel,
             bookingViewModel = bookingViewModel,
             rentViewModel = rentViewModel,
+            notificationViewModel = notificationViewModel,
             onLogout = logoutAction,
             onContactAdmin = contactAdminAction
         )

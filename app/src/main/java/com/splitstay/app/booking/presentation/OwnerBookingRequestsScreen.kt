@@ -137,16 +137,13 @@ fun OwnerBookingRequestsScreen(
             TopAppBar(
                 title = { Text(if (selectedWorkspace == "Overview") "Booking Management" else selectedWorkspace) },
                 navigationIcon = {
-                    IconButton(
+                    TextButton(
                         onClick = {
                             if (selectedWorkspace == "Overview") onBack()
                             else selectedWorkspace = "Overview"
                         }
-                    ) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {}
+                    ) { Text("Back") }
+                }
             )
         }
     ) { paddingValues ->
@@ -988,12 +985,10 @@ private fun OwnerBookingCard(
                 Text(
                     text = booking.status,
                     color = when (booking.status) {
-                        BookingStatus.APPROVED.name ->
-                            MaterialTheme.colorScheme.primary
-                        BookingStatus.REJECTED.name ->
-                            MaterialTheme.colorScheme.error
-                        else ->
-                            MaterialTheme.colorScheme.tertiary
+                        BookingStatus.APPROVED.name -> Color(0xFFE53935)
+                        BookingStatus.CANCELLED.name -> Color(0xFF8E44AD)
+                        BookingStatus.REJECTED.name -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.tertiary
                     },
                     fontWeight = FontWeight.Bold
                 )
