@@ -67,6 +67,7 @@ fun OwnerBookingRequestsScreen(
     val state by viewModel.uiState.collectAsState()
     var selectedWorkspace by remember { mutableStateOf("Overview") }
     var selectedBookingFilter by remember { mutableStateOf("All") }
+    var bookingHistorySearchQuery by remember { mutableStateOf("") }
     val bookingFilters = listOf("All", "Pending", "Approved", "Rejected", "Cancelled", "Completed")
 
     // Only one payment-attempt listener is active in the ViewModel.
@@ -121,7 +122,11 @@ fun OwnerBookingRequestsScreen(
     val otherBookings = state.bookings.filter { booking ->
         val matchesFilter = selectedBookingFilter == "All" ||
                 booking.status.equals(selectedBookingFilter, ignoreCase = true)
-        matchesFilter &&
+        val query = bookingHistorySearchQuery.trim()
+        val matchesSearch = query.isBlank() ||
+                booking.studentName.contains(query, ignoreCase = true) ||
+                booking.propertyName.contains(query, ignoreCase = true)
+        matchesFilter && matchesSearch &&
                 booking !in newBookingRequests &&
                 booking !in awaitingPaymentBookings &&
                 !(booking.status == BookingStatus.APPROVED.name &&
@@ -456,6 +461,14 @@ fun OwnerBookingRequestsScreen(
                 } else if (selectedWorkspace == "History") {
                                     item {
                                         Text("Booking history", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        OutlinedTextField(
+                                            value = bookingHistorySearchQuery,
+                                            onValueChange = { bookingHistorySearchQuery = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            label = { Text("Search student or property") },
+                                            placeholder = { Text("Enter a student or property name") }
+                                        )
                                         Row(
                                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -988,7 +1001,7 @@ private fun OwnerBookingCard(
                 Text(
                     text = booking.status,
                     color = when (booking.status) {
-                        BookingStatus.APPROVED.name -> Color(0xFFE53935)
+                        BookingStatus.APPROVED.name -> Color(0xFF2E7D32)
                         BookingStatus.CANCELLED.name -> Color(0xFF8E44AD)
                         BookingStatus.REJECTED.name -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.tertiary
