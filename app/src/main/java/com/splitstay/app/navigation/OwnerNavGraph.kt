@@ -109,10 +109,7 @@ fun NavGraphBuilder.ownerNavGraph(
                 ownerName = profile?.fullName ?: "Property Owner",
                 propertyName = profile?.propertyName.orEmpty(),
                 propertyCount = properties.size,
-                occupiedBedCount = bookingState.bookings
-                    .filter { it.status == "APPROVED" && it.actualVacatedDate.isBlank() }
-                    .distinctBy { "${it.propertyId}/${it.roomId}/${it.bedId}" }
-                    .size,
+                occupiedBedCount = bedCounts.occupied,
                 availableBedCount = bedCounts.available,
                 newRequestCount = bookingState.bookings.count {
                     it.status == "PENDING" && it.ownerDecisionStatus == "PENDING"

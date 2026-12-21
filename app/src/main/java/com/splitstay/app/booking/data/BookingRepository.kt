@@ -1052,15 +1052,6 @@
                     )
                 }
 
-                val competingBookings = transaction.get(
-                    firestore.collection("bookings")
-                        .whereEqualTo("ownerId", ownerUid)
-                        .whereEqualTo("propertyId", propertyId)
-                        .whereEqualTo("roomId", roomId)
-                        .whereEqualTo("bedId", bedId)
-                        .whereEqualTo("status", BookingStatus.PENDING.name)
-                )
-
                 val now = Timestamp.now()
 
                 transaction.update(
@@ -1095,27 +1086,47 @@
                     )
                 )
 
-                competingBookings.documents
-                    .filter { it.id != bookingId }
-                    .filter { it.getString("ownerId") == ownerUid }
-                    .forEach { competing ->
-                        transaction.update(
-                            competing.reference,
-                            mapOf(
-                                "status" to BookingStatus.REJECTED.name,
-                                "ownerDecisionStatus" to "REJECTED",
-                                "tokenPaymentStatus" to "EXPIRED",
-                                "tokenPaymentAttemptStatus" to "REJECTED",
-                                "tokenPaymentDeadline" to null,
-                                "tokenPaymentRetryDeadline" to null,
-                                "rejectedByBookingId" to bookingId,
-                                "updatedAt" to now
-                            )
-                        )
-                    }
-
                 true
             }.await()
+
+            // The bed claim above is the serialization point: only one payment
+            // verification can change AVAILABLE to OCCUPIED. Reject the other
+            // requests immediately after that successful atomic claim.
+            val winningBooking = bookingRef.get().await()
+            val winningPropertyId = winningBooking.getString("propertyId").orEmpty()
+            val winningRoomId = winningBooking.getString("roomId").orEmpty()
+            val winningBedId = winningBooking.getString("bedId").orEmpty()
+            val competingBookings = firestore.collection("bookings")
+                .whereEqualTo("ownerId", ownerUid)
+                .whereEqualTo("propertyId", winningPropertyId)
+                .whereEqualTo("roomId", winningRoomId)
+                .whereEqualTo("bedId", winningBedId)
+                .whereEqualTo("status", BookingStatus.PENDING.name)
+                .get()
+                .await()
+
+            val batch = firestore.batch()
+            val now = Timestamp.now()
+            competingBookings.documents
+                .filter { it.id != bookingId }
+                .forEach { competing ->
+                    batch.update(
+                        competing.reference,
+                        mapOf(
+                            "status" to BookingStatus.REJECTED.name,
+                            "ownerDecisionStatus" to "REJECTED",
+                            "tokenPaymentStatus" to "EXPIRED",
+                            "tokenPaymentAttemptStatus" to "REJECTED",
+                            "tokenPaymentDeadline" to null,
+                            "tokenPaymentRetryDeadline" to null,
+                            "rejectedByBookingId" to bookingId,
+                            "updatedAt" to now
+                        )
+                    )
+                }
+            if (competingBookings.documents.any { it.id != bookingId }) {
+                batch.commit().await()
+            }
         }
 
         // ---------------------------------------------------------

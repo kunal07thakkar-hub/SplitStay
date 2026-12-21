@@ -155,6 +155,10 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
 
     val firestore = FirebaseFirestore.getInstance()
     val firebaseAuth = FirebaseAuth.getInstance()
+    val notificationRepository = NotificationRepository(firestore, firebaseAuth)
+    val notificationViewModel: NotificationViewModel = viewModel(
+        factory = NotificationViewModelFactory(notificationRepository)
+    )
     var signedInUid by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(firebaseAuth.currentUser?.uid)
     }
@@ -172,11 +176,6 @@ fun AppNavigation(internetAvailable: Boolean, notificationRoute: String? = null)
                 .addOnSuccessListener(FcmTokenRegistrar::register)
         }
     }
-
-    val notificationRepository = NotificationRepository(firestore, firebaseAuth)
-    val notificationViewModel: NotificationViewModel = viewModel(
-        factory = NotificationViewModelFactory(notificationRepository)
-    )
 
     val propertyRepository = PropertyRepository(
         firestore = firestore,
