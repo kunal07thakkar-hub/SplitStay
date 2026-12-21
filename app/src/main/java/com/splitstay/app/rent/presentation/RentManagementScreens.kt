@@ -221,6 +221,10 @@ private fun StudentRentCycleCard(
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("Rent details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Monthly rent", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(rupees(cycle.monthlyRent), fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Rent due", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(rupees(cycle.amountDue), fontWeight = FontWeight.SemiBold)
                         }
